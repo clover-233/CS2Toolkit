@@ -16,6 +16,7 @@ from .install import create_install_plan, launch_install
 from .package import (UpdateError, atomic_json, extract_verified_archive, load_manifest,
                       validate_installed, version_key, _no_links)
 from .releases import ReleaseClient, UpdateCancelled
+from app.logic.diagnostic_bundle import error_details, sanitize_details
 
 
 @dataclass(frozen=True)
@@ -69,6 +70,7 @@ def _read_json(path):
 
 class AutoUpdater(QObject):
     status = Signal(str, dict)
+    diagnostic = Signal(str, dict)
 
     def __init__(self, version, data_dir, parent=None, *, context=None, cache_root=None,
                  client_factory=ReleaseClient):
@@ -88,6 +90,8 @@ class AutoUpdater(QObject):
         if self.busy or self._closed:
             return False
         self.busy = True
+        with self._lock:
+            self._ready_plan = None  # Revalidate cached readiness on every new check.
         self._cancel.clear()
         threading.Thread(target=self._check, name='CS2Toolkit-update', daemon=True).start()
         return True
@@ -96,10 +100,36 @@ class AutoUpdater(QObject):
         if not self._closed:
             self.status.emit(state, details)
 
+    def _debug(self, event, **details):
+        if not self._closed:
+            self.diagnostic.emit(event, sanitize_details(details))
+
     def _plan(self, root, manifest, sha):
         context = self.context
         return create_install_plan(context.root, root, manifest, context.entrypoint_alias,
                                    self.cache, sha, self.data_dir, context.executable, os.getpid())
+
+    def _report_install_failure(self):
+        """Surface a post-exit installer failure once on the next startup."""
+        path = self.cache/'install-result.json'
+        try:
+            _no_links(path)
+            if not path.is_file() or path.stat().st_size > 65536:
+                return
+            raw = path.read_bytes()
+            result = json.loads(raw.decode('utf-8-sig'))
+            if result.get('status') not in ('failed', 'rollback_failed'):
+                return
+            seen_path = _no_links(self.cache/'install-failure-seen.json')
+            fingerprint = hashlib.sha256(raw).hexdigest() + ':' + str(path.stat().st_mtime_ns)
+            if _read_json(seen_path).get('fingerprint') == fingerprint:
+                return
+            self._publish('install_failed', **sanitize_details({
+                'stage': 'install', 'status': result['status'], 'message': result.get('message', ''),
+                'notification': result.get('notification', '')}))
+            atomic_json(seen_path, {'fingerprint': fingerprint})
+        except (OSError, ValueError, TypeError, AttributeError) as error:
+            self._debug('install_result_error', **error_details(error, stage='install_result'))
 
     def _mark_ready(self, root, manifest, release):
         plan = self._plan(root, manifest, release.sha256)
@@ -133,7 +163,8 @@ class AutoUpdater(QObject):
             release = release or Release('cache', manifest['version'], '', '', info['archive_sha256'])
             self._mark_ready(stage, manifest, release)
             return True
-        except (ValueError, OSError, KeyError, TypeError):
+        except (ValueError, OSError, KeyError, TypeError) as error:
+            self._debug('cached_stage_error', **error_details(error, stage='cached_stage'))
             (self.cache/'pending.json').unlink(missing_ok=True)
             return False
 
@@ -145,7 +176,10 @@ class AutoUpdater(QObject):
                 _no_links(self.cache)
                 self.cache.mkdir(parents=True, exist_ok=True)
                 self._prune_downloads(_read_json(self.cache/'pending.json').get('stage_root'))
+                self._report_install_failure()
             client = self.client_factory()
+            if isinstance(client, ReleaseClient):
+                client.diagnostic = lambda event, detail: self._debug(event, **detail)
             installed, receipt = None, {}
             if self.context:
                 try:
@@ -157,10 +191,26 @@ class AutoUpdater(QObject):
                     pass
                 receipt = _read_json(self.cache/'installed.json')
             found = False
+            failures = []
+            newest = self.version
+            def update_target():
+                nonlocal newest
+                for failure in list(client.errors) + failures:
+                    try:
+                        if version_key(failure.get('version')) > version_key(newest):
+                            newest = failure['version']
+                    except (ValueError, TypeError):
+                        pass
             for release in client.candidates(self.version):
                 if self._cancel.is_set():
                     raise UpdateCancelled('软件已退出')
                 found = True
+                update_target()
+                if version_key(release.version) < version_key(newest):
+                    self._debug('source_skip', source=release.source, version=release.version,
+                                reason='older_than_failed_target', target_version=newest)
+                    continue
+                newest = release.version
                 if not self.context:
                     self._publish('source_mode', version=release.version)
                     return
@@ -180,11 +230,13 @@ class AutoUpdater(QObject):
                 self._publish('downloading', version=release.version, source=release.source)
                 folder = self.cache/('download-'+uuid.uuid4().hex)
                 folder.mkdir()
+                stage = 'download'
                 try:
                     archive = folder/'release.zip'
                     client.download(release, archive, self._cancel)
                     if self._cancel.is_set():
                         raise UpdateCancelled('软件已退出')
+                    stage = 'verify_archive'
                     root, manifest = extract_verified_archive(archive, folder/'stage', release.version, release.sha256)
                     archive.unlink()
                     if release.build_id and release.build_id != manifest['build_id']:
@@ -195,26 +247,35 @@ class AutoUpdater(QObject):
                         self._receipt(release, manifest)
                         self._publish('current', version=self.version)
                         return
+                    stage = 'prepare_install'
                     self._mark_ready(root, manifest, release)
                     return
                 except UpdateCancelled:
                     raise
-                except Exception:
-                    # A broken primary binary also permits fallback, not only a
-                    # broken metadata endpoint. Nothing in the install is changed.
-                    self._publish('fallback', source=release.source)
+                except Exception as error:
+                    failure = error_details(error, source=release.source, version=release.version,
+                                            stage=getattr(client, 'stage', stage) if stage == 'download' else stage,
+                                            url=release.url)
+                    failures.append(failure)
+                    self._publish('fallback', **failure)
                 finally:
                     ready = _read_json(self.cache/'pending.json').get('stage_root', '')
                     if not ready or folder.resolve() not in Path(ready).parents:
                         self._remove_download(folder)
-            if self.context and self._resume_ready():
+            update_target()
+            pending = _read_json(self.cache/'pending.json') if self.context else {}
+            try:
+                pending_is_current = version_key(pending.get('version')) >= version_key(newest)
+            except (ValueError, TypeError):
+                pending_is_current = False
+            if self.context and pending_is_current and self._resume_ready():
                 return
-            self._publish('failed' if found or client.errors else 'no_release',
-                          sources=client.errors)
+            self._publish('failed' if found or client.errors else 'no_release', version=newest,
+                          sources=list(client.errors) + failures)
         except UpdateCancelled:
             pass
         except Exception as error:
-            self._publish('failed', reason=type(error).__name__)
+            self._publish('failed', **error_details(error, stage='check_or_cache'))
         finally:
             if client is not None:
                 client.close()
@@ -254,6 +315,11 @@ class AutoUpdater(QObject):
             self._launched = True
         try:
             launch_install(plan)
-        except (OSError, ValueError):
-            # Retain verified pending stage for retry on a future normal exit.
+        except (OSError, ValueError) as error:
+            # The UI is exiting; preserve the failure for both notices on restart.
             self._launched = False
+            try:
+                path = _no_links(self.cache/'install-result.json')
+                atomic_json(path, {'status': 'failed', **error_details(error, stage='launch_install')})
+            except (OSError, ValueError):
+                pass  # The verified pending stage is still retained for retry.

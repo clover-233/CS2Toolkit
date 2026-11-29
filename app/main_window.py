@@ -23,6 +23,8 @@ from app.logic.browser_media_bridge import BrowserMediaBridge
 from app.logic.go_pet_manager import GoPetManager
 from app.logic.launch_manager import LaunchManager
 from app.updates.controller import AutoUpdater
+from app.logic.diagnostic_bundle import sanitize_details
+from app.ui.diagnostic_actions import DiagnosticActions
 from app.ui.animations import AnimationManager
 from app.ui.fluent_dialogs import TextInputDialog
 from app.ui.pages.home_page import HomePage
@@ -39,7 +41,7 @@ class GsiSignalEmitter(QObject):
 class CS2Tool(FluentWindow):
     def __init__(self):
         super().__init__()
-        self.version = "1.6.3"
+        self.version = "1.6.4"
         self._last_received_flash = None
         self.repo_url = "https://github.com/clover-233/CS2Toolkit"
         self.is_dark_mode = False
@@ -90,6 +92,7 @@ class CS2Tool(FluentWindow):
 
         self.auto_updater = AutoUpdater(self.version, self.config_manager.work_dir, self)
         self.auto_updater.status.connect(self._update_status)
+        self.auto_updater.diagnostic.connect(self._update_diagnostic)
         QApplication.instance().aboutToQuit.connect(self.auto_updater.shutdown)
         self._update_manual = False
         self._update_download_notice = False
@@ -102,6 +105,7 @@ class CS2Tool(FluentWindow):
         self.bg_label.setGraphicsEffect(self.bg_effect)
 
         self.init_window()
+        self.diagnostic_actions = DiagnosticActions(self)
         self.init_ui()
 
         self.load_all_presets()
@@ -1027,24 +1031,33 @@ class CS2Tool(FluentWindow):
         if not self.auto_updater.start():
             self.show_info("检查更新", "正在检查或预下载更新，请稍候。")
 
+    def _update_diagnostic(self, event, details):
+        record('auto_update_' + event, **sanitize_details(details))
+
     def _update_status(self, state, details):
-        record('auto_update_' + state, **details)
+        record('auto_update_' + state, **sanitize_details(details))
+        if state in ('downloading', 'ready', 'current'):
+            self.diagnostic_actions.clear_failure(preserve_install=True)
         version = details.get('version', '')
         if state == 'downloading' and not self._update_download_notice:
             self._update_download_notice = True
+            self.diagnostic_actions.reset_notification_action()
             self.tray_icon.showMessage("CS2 工具箱自动更新",
                 f"正在后台自动预下载 {version}，下载完成后将在完全退出工具时安装。",
                 QSystemTrayIcon.MessageIcon.Information, 8000)
         elif state == 'ready' and not self._update_ready_notice:
             self._update_ready_notice = True
+            self.diagnostic_actions.reset_notification_action()
             self.tray_icon.showMessage("CS2 工具箱更新已就绪",
                 f"{version} 已通过校验，将在完全退出时安装。最小化到托盘不会更新。",
                 QSystemTrayIcon.MessageIcon.Information, 8000)
-        elif state in ('current', 'no_release', 'failed', 'source_mode') and self._update_manual:
+        elif state in ('failed', 'install_failed'):
+            self._update_download_notice = self._update_ready_notice = False
+            self.diagnostic_actions.show_failure(details)
+        elif state in ('current', 'no_release', 'source_mode') and self._update_manual:
             messages = {
                 'current': '当前版本及程序文件已与发布包一致。',
                 'no_release': '更新线路暂未发布可用的安装包。',
-                'failed': '暂时无法获取通过校验的更新包，当前版本保持可用；下次启动会重试。',
                 'source_mode': '源码运行模式只检查版本，请通过 Git 同步源码。',
             }
             self.show_info("检查更新", messages[state])

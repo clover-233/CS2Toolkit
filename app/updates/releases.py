@@ -11,6 +11,7 @@ from urllib.parse import urljoin, urlsplit
 import requests
 
 from .package import UpdateError, version_key
+from app.logic.diagnostic_bundle import error_details, sanitize_details, safe_url
 
 
 SOURCES = (
@@ -45,6 +46,17 @@ class ReleaseClient:
         self.session.headers.update({'User-Agent': 'CS2Toolkit-Verified-Updater',
                                      'X-GitHub-Api-Version': '2022-11-28'})
         self.errors = []
+        self.diagnostic = None
+        self.stage = 'release_list'
+        self._source = ''
+        self._last_url = ''
+
+    def _debug(self, event, **details):
+        if self.diagnostic is not None:
+            try:
+                self.diagnostic(event, sanitize_details({'source': self._source, 'stage': self.stage, **details}))
+            except Exception:
+                pass  # Diagnostics must never interrupt a verified download.
 
     def close(self):
         self.session.close()
@@ -71,13 +83,21 @@ class ReleaseClient:
     def _open(self, url, accept='application/json'):
         for _ in range(6):
             self._validate_url(url)
+            self._last_url = url
+            self._debug('http_request', url=safe_url(url))
+            started = time.monotonic()
             response = self.session.get(url, timeout=(4, 8), stream=True, allow_redirects=False,
                                         headers={'Accept': accept})
+            self._debug('http_response', url=safe_url(url), http_status=response.status_code,
+                        elapsed_ms=round((time.monotonic()-started)*1000),
+                        content_type=response.headers.get('Content-Type', ''),
+                        content_length=response.headers.get('Content-Length', ''))
             if response.status_code in (301, 302, 303, 307, 308):
                 location = response.headers.get('Location')
                 response.close()
                 if not location:
                     raise UpdateError('更新下载重定向缺少目标')
+                self._debug('http_redirect', url=safe_url(url), destination=safe_url(urljoin(url, location)))
                 url = urljoin(url, location)
                 continue
             try:
@@ -152,6 +172,10 @@ class ReleaseClient:
         allow_preview = bool(re.search(r'alpha|beta|bate|rc', current_version, re.I))
         self.errors.clear()
         for source, api in self.sources:
+            self._source, self.stage = source, 'release_list'
+            candidate_version = None
+            offered = False
+            self._debug('source_start', url=safe_url(api))
             try:
                 data = json.loads(self._bytes(api).decode('utf-8-sig'))
                 if not isinstance(data, list):
@@ -177,20 +201,26 @@ class ReleaseClient:
                                 and '/' not in a['name'] and '\\' not in a['name']]
                     archives.sort(key=lambda a: ('portable' not in a['name'].lower(), a['name']))
                     for asset in archives:
+                        candidate_version = version
+                        self.stage = 'checksum'
                         sha, build_id = self._checksum(asset, assets, version)
                         self._validate_url(self._url(asset))
+                        offered = True
+                        self._debug('release_candidate', version=version, archive=asset['name'], sha256=sha, build_id=build_id)
                         yield Release(source, version, asset['name'], self._url(asset), sha, build_id)
                         break
                     if archives:
                         break
+                if not offered:
+                    self._debug('source_skip', reason='no_applicable_package', current_version=current_version)
             except Exception as error:
-                detail = {'source': source, 'error': type(error).__name__}
-                response = getattr(error, 'response', None)
-                if response is not None:
-                    detail['http_status'] = response.status_code
+                detail = error_details(error, source=source, stage=self.stage,
+                                       version=candidate_version, url=safe_url(self._last_url))
                 self.errors.append(detail)
+                self._debug('source_error', **detail)
 
     def download(self, release, destination, cancel, on_progress=None):
+        self._source, self.stage = release.source, 'download'
         if cancel.is_set():
             raise UpdateCancelled('预下载已取消')
         if not HEX.fullmatch(release.sha256):
@@ -204,6 +234,7 @@ class ReleaseClient:
             if expected_size < 0 or expected_size > MAX_ARCHIVE:
                 raise UpdateError('更新压缩包过大')
             digest, count, started = hashlib.sha256(), 0, time.monotonic()
+            last_report = started
             with partial.open('wb') as output:
                 for chunk in response.iter_content(262144):
                     if cancel.is_set():
@@ -215,13 +246,20 @@ class ReleaseClient:
                     digest.update(chunk)
                     if on_progress:
                         on_progress(count, expected_size)
+                    if time.monotonic() - last_report >= 5:
+                        self._debug('download_progress', received_bytes=count, expected_bytes=expected_size)
+                        last_report = time.monotonic()
                     if self.bytes_per_second:
                         delay = count/self.bytes_per_second - (time.monotonic()-started)
                         if delay > 0 and cancel.wait(delay):
                             raise UpdateCancelled('预下载已取消')
+            self.stage = 'archive_hash'
+            self._debug('download_complete', received_bytes=count, expected_bytes=expected_size,
+                        elapsed_seconds=round(time.monotonic()-started, 2))
             if expected_size and expected_size != count:
                 raise UpdateError('更新压缩包未下载完整')
             if digest.hexdigest() != release.sha256.lower():
+                self._debug('archive_hash_mismatch', expected_sha256=release.sha256.lower(), actual_sha256=digest.hexdigest())
                 raise UpdateError('更新压缩包 SHA-256 校验失败')
             if cancel.is_set():
                 raise UpdateCancelled('预下载已取消')
