@@ -5,6 +5,8 @@ import os
 import shutil
 from .font_config import FontConfigManager
 from .steam_utils import SteamUtils
+from .resource_originals import ResourceOriginals
+from pathlib import Path
 
 
 class FontReplacer:
@@ -125,17 +127,10 @@ class FontReplacer:
         return result
 
     def restore_font(self):
-        try:
-            fonts_dir = self.get_fonts_directory()
-            if fonts_dir and os.path.exists(fonts_dir):
-                self.clear_fonts_directory(fonts_dir)
-
-            global_conf_path = self.get_global_conf_path()
-            if global_conf_path and os.path.exists(global_conf_path):
-                os.remove(global_conf_path)
-            return {"success": True}
-        except Exception as e:
-            return {"success": False, "error": str(e)}
+        fonts_dir = self.get_fonts_directory()
+        if not fonts_dir:
+            return {"success": False, "error": "无法获取字体目录"}
+        return ResourceOriginals(Path(fonts_dir).parents[3], 'font').restore()
 
     def extract_font_name(self, font_path):
         # 尝试从 TTF 文件中提取真实的字体 Family Name
@@ -200,25 +195,28 @@ class FontReplacer:
         global_conf_path = self.get_global_conf_path()
 
         try:
-            # 步骤1: 清空fonts目录
-            if progress_callback:
-                progress_callback("清空fonts目录...")
-            self.clear_fonts_directory(fonts_dir)
+            originals = ResourceOriginals(Path(fonts_dir).parents[3], 'font')
+            paths = [Path(fonts_dir) / font_filename, Path(fonts_dir) / 'fonts.conf', Path(global_conf_path)]
+            with originals.replacing(paths):
+                # 步骤1: 准备fonts目录
+                if progress_callback:
+                    progress_callback("准备fonts目录...")
+                os.makedirs(fonts_dir, exist_ok=True)
 
-            # 步骤2: 复制字体文件
-            if progress_callback:
-                progress_callback("复制字体文件...")
-            self.copy_font_file(font_path, fonts_dir)
+                # 步骤2: 复制字体文件
+                if progress_callback:
+                    progress_callback("复制字体文件...")
+                self.copy_font_file(font_path, fonts_dir)
 
-            # 步骤3: 创建fonts.conf文件
-            if progress_callback:
-                progress_callback("创建fonts.conf文件...")
-            self.create_fonts_conf(fonts_dir, font_name, font_filename)
+                # 步骤3: 创建fonts.conf文件
+                if progress_callback:
+                    progress_callback("创建fonts.conf文件...")
+                self.create_fonts_conf(fonts_dir, font_name, font_filename)
 
-            # 步骤4: 更新42-repl-global.conf文件
-            if progress_callback:
-                progress_callback("更新全局配置文件...")
-            self.update_global_conf(global_conf_path, font_name)
+                # 步骤4: 更新42-repl-global.conf文件
+                if progress_callback:
+                    progress_callback("更新全局配置文件...")
+                self.update_global_conf(global_conf_path, font_name)
 
             if progress_callback:
                 progress_callback("字体替换完成！")

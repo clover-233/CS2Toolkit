@@ -914,6 +914,9 @@ class CS2Tool(FluentWindow):
             result = replacer.restore_sound()
 
             if result["success"]:
+                self.config_manager.set("current_sound", "")
+                self.config_manager.set("current_sound_path", "")
+                self.update_home_status()
                 self.update_recent_activity("还原默认启动音效")
                 self.show_success("还原成功", result["message"])
             else:
