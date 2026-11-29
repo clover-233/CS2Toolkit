@@ -4,6 +4,7 @@ import os
 import re
 import shutil
 import stat
+import ssl
 import subprocess
 import sys
 import zipfile
@@ -51,34 +52,26 @@ def find_standalone_output_dir(dist_root, output_filename, entry_file):
 
 def load_release_endpoints(project_root):
     local_config_path = os.path.join(project_root, "release_endpoints.local.json")
-    update_url = os.environ.get("CS2TOOLKIT_UPDATE_URL", "").strip()
     announcement_url = os.environ.get("CS2TOOLKIT_ANNOUNCEMENT_URL", "").strip()
 
     if os.path.isfile(local_config_path):
         with open(local_config_path, "r", encoding="utf-8") as f:
             data = json.load(f)
-        update_url = str(data.get("update_url", update_url)).strip()
         announcement_url = str(data.get("announcement_url", announcement_url)).strip()
 
-    return update_url, announcement_url
+    return announcement_url
 
 
-def inject_release_endpoints(project_root, update_url, announcement_url):
+def inject_release_endpoints(project_root, announcement_url):
     file_path = os.path.join(project_root, "app", "release_endpoints.py")
     with open(file_path, "r", encoding="utf-8") as f:
         original_content = f.read()
 
-    if update_url and announcement_url:
-        replaced_content = re.sub(
-            r'^UPDATE_URL\s*=\s*".*"$',
-            f'UPDATE_URL = "{update_url}"',
-            original_content,
-            flags=re.MULTILINE
-        )
+    if announcement_url:
         replaced_content = re.sub(
             r'^ANNOUNCEMENT_URL\s*=\s*".*"$',
             f'ANNOUNCEMENT_URL = "{announcement_url}"',
-            replaced_content,
+            original_content,
             flags=re.MULTILINE
         )
         with open(file_path, "w", encoding="utf-8", newline="\n") as f:
@@ -88,6 +81,14 @@ def inject_release_endpoints(project_root, update_url, announcement_url):
 
 
 def create_release_zip(package_root, output_filename):
+    from app.updates.package import write_package_manifest, write_release_descriptor
+    from pathlib import Path
+    version = output_filename.removeprefix('CS2Toolkit_v')
+    runtime = f"runtime/{output_filename}_runtime.exe"
+    if not (Path(package_root) / runtime).is_file():
+        runtime = f"{output_filename}.exe"
+    manifest = write_package_manifest(Path(package_root), version,
+                                      f"{output_filename}.exe", runtime)
     archive_path = os.path.join(os.path.dirname(package_root), f"{output_filename}_portable.zip")
     if os.path.exists(archive_path):
         os.remove(archive_path)
@@ -99,6 +100,7 @@ def create_release_zip(package_root, output_filename):
                 arcname = os.path.relpath(file_path, os.path.dirname(package_root))
                 zipf.write(file_path, arcname)
 
+    write_release_descriptor(Path(archive_path), manifest)
     return archive_path
 
 def build_exe():
@@ -107,15 +109,15 @@ def build_exe():
     version = get_version()
     output_filename = f"CS2Toolkit_v{version}"
     sponsorship_path = os.path.join(project_root, "sponsorship.jpg")
-    update_url, announcement_url = load_release_endpoints(project_root)
+    announcement_url = load_release_endpoints(project_root)
     print(f"准备编译版本: {output_filename}")
-    if update_url and announcement_url:
-        print("已注入本地更新与公告链接")
+    if announcement_url:
+        print("已注入本地公告链接")
     else:
-        print("未提供本地更新与公告链接，使用仓库占位符")
+        print("使用默认公告源；更新从公开 Release 检查")
 
     endpoints_file_path, original_endpoints_content = inject_release_endpoints(
-        project_root, update_url, announcement_url
+        project_root, announcement_url
     )
 
     try:
@@ -133,6 +135,8 @@ def build_exe():
             "--include-package=winrt",
             "--include-module=PySide6.QtWebSockets",
             f"--include-data-dir={os.path.join(os.path.dirname(__file__), 'app', 'browser_extension')}=app/browser_extension",
+            f"--include-data-files={os.path.join(project_root, 'app', 'updates', 'apply_update.ps1')}=app/updates/apply_update.ps1",
+            f"--include-data-files={os.path.join(project_root, 'app', 'updates', 'update_notice.ps1')}=app/updates/update_notice.ps1",
             "--assume-yes-for-downloads",
             "--output-dir=dist",
             f"--output-filename={output_filename}",
@@ -151,6 +155,13 @@ def build_exe():
 
         if os.path.isfile(sponsorship_path):
             cmd.insert(cmd.index("--mingw64"), "--include-data-files=sponsorship.jpg=sponsorship.jpg")
+
+        # Some Python distributions enforce TLS policy using a file beside ssl.py.
+        # Carry that resource into standalone builds without changing the policy.
+        ssl_policy_path = os.path.join(os.path.dirname(ssl.__file__), 'codex-rejected-cas.pem')
+        if os.path.isfile(ssl_policy_path):
+            cmd.insert(cmd.index("--mingw64"),
+                       f"--include-data-files={ssl_policy_path}=codex-rejected-cas.pem")
 
         subprocess.run(cmd, check=True, cwd=project_root)
 
@@ -204,7 +215,9 @@ def main():
     creationflags |= getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
 
     try:
-        subprocess.Popen([target], cwd=runtime_dir, close_fds=True, creationflags=creationflags)
+        environment = dict(os.environ, CS2TOOLKIT_LAUNCHER_PATH=os.path.abspath(sys.argv[0]))
+        subprocess.Popen([target], cwd=runtime_dir, close_fds=True, creationflags=creationflags,
+                         env=environment)
     except Exception as e:
         ctypes.windll.user32.MessageBoxW(
             None,

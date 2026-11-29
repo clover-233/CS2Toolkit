@@ -1,35 +1,12 @@
-from dataclasses import dataclass
 from math import ceil, cos
 
 from PySide6.QtCore import QEasingCurve, QRectF, QSize, Qt, Signal, QVariantAnimation
-from PySide6.QtGui import QColor, QFont, QFontMetrics, QImageReader, QLinearGradient, QMovie, QPainter, QPixmap
+from PySide6.QtGui import QColor, QMovie, QPainter, QPixmap
 from PySide6.QtWidgets import QSizePolicy, QWidget
 
 from app.logic.mvp_banner_layout import BANNER_HEIGHT, BANNER_WIDTH
-
-
-@dataclass(frozen=True)
-class BannerPalette:
-    background: str
-    mosaic: str
-    avatar_border: str
-    avatar_background: str
-    badge: str
-    badge_text: str
-    name: str
-    music: str
-
-
-PALETTES = {
-    'CT': BannerPalette(
-        background='#132f42', mosaic='#92cbe9', avatar_border='#85b8ce', avatar_background='#153546',
-        badge='#9bc7e5', badge_text='#17364e', name='#daf1ff', music='#b7d6e8',
-    ),
-    'T': BannerPalette(
-        background='#463917', mosaic='#d7ad49', avatar_border='#b89850', avatar_background='#3b3016',
-        badge='#edc362', badge_text='#35280e', name='#f4d280', music='#e6c477',
-    ),
-}
+from .mvp_banner_painting import BannerPainting, PALETTES, artwork_reader
+from .mvp_banner_cache import MvpBannerCache, artwork_signature, normalized_scale
 
 
 MOSAIC_STEP = BANNER_WIDTH / 36
@@ -41,11 +18,9 @@ MOSAIC_TILES = [
      min(1, (column + .5) / 5.4, (35.5 - column) / 5.4))
     for row in range(5) for column in range(36)
 ]
-AVATAR_RECT = QRectF(137, 13, 70, 70)
-COVER_RECT = QRectF(184, 55, 28, 28)
 
 
-class MvpBanner(QWidget):
+class MvpBanner(QWidget, BannerPainting):
     playback_finished = Signal()
     WIDTH = BANNER_WIDTH
     HEIGHT = BANNER_HEIGHT
@@ -74,6 +49,12 @@ class MvpBanner(QWidget):
         self._panel_cache_key = None
         self._panel_background = QPixmap()
         self._panel_details = QPixmap()
+        self._panel_award = QPixmap()
+        self._award_cache_key = None
+        self._artwork_signature = None
+        self._render_content = {}
+        self._cache_owner = ''
+        self._prewarm_cache = MvpBannerCache(self)
         self._ease = QEasingCurve(QEasingCurve.Type.InOutCubic)
         self._animation = QVariantAnimation(self, startValue=0.0, endValue=1.0, duration=self.INTRO_MS)
         self._animation.setCurrentTime(self.INTRO_MS)
@@ -98,17 +79,55 @@ class MvpBanner(QWidget):
     def is_playing(self):
         return self._animation.state() == QVariantAnimation.State.Running
 
+    def prewarm(self, steamid, content, pixel_scale):
+        if steamid != self._cache_owner:
+            self._cache_owner = steamid
+            self._panel_cache_key = None
+        self._prewarm_cache.request(steamid, content, pixel_scale)
+
+    def _pixel_scale(self):
+        return normalized_scale(min(self.width() / self.WIDTH, self.height() / self.HEIGHT)
+                                * self.devicePixelRatioF())
+
+    def cancel_prewarm(self):
+        self._cache_owner = ''
+        self._panel_cache_key = None
+        self._prewarm_cache.cancel()
+
+    def closeEvent(self, event):
+        self.stop()
+        self._prewarm_cache.close()
+        super().closeEvent(event)
+
     def set_content(self, avatar, name, music, award, team='CT', font_family='', music_cover=''):
         text = (award, name, music)
         palette = PALETTES.get(team, PALETTES['CT'])
-        if (avatar, music_cover, text, font_family, palette) != (
-                self._avatar_path, self._cover_path, self._text, self._font_family, self._palette):
+        signature = artwork_signature(avatar, music_cover)
+        if (signature, name, music, font_family, palette) != (
+                self._artwork_signature, self._text[1], self._text[2], self._font_family, self._palette):
             self._panel_cache_key = None
-        if avatar != self._avatar_path:
-            self._load_avatar(avatar)
-        if music_cover != self._cover_path:
+        if (award, font_family, palette) != (self._text[0], self._font_family, self._palette):
+            self._award_cache_key = None
+        content = dict(avatar=avatar, music_cover=music_cover, name=name, music=music,
+                       award=award, font_family=font_family)
+        prepared = self._prewarm_cache.lookup(self._cache_owner, content, self._pixel_scale())
+        assets_changed = signature != self._artwork_signature
+        if avatar != self._avatar_path or assets_changed:
+            if prepared is not None:
+                self._stop_avatar_movie()
+                self._avatar_path = avatar
+                self._avatar = QPixmap.fromImage(prepared.avatar)
+                self._gif_size = prepared.gif_size
+            else:
+                self._load_avatar(avatar)
+        if music_cover != self._cover_path or assets_changed:
             self._cover_path = music_cover
-            self._cover = QPixmap.fromImage(self._artwork_reader(music_cover, 128).read()) if music_cover else QPixmap()
+            if prepared is not None:
+                self._cover = QPixmap.fromImage(prepared.cover)
+            else:
+                self._cover = QPixmap.fromImage(self._artwork_reader(music_cover, 128).read()) if music_cover else QPixmap()
+        self._artwork_signature = signature
+        self._render_content = content
         self._text = text
         self._font_family = font_family
         self._palette = palette
@@ -134,13 +153,7 @@ class MvpBanner(QWidget):
 
     @staticmethod
     def _artwork_reader(path, maximum):
-        reader = QImageReader(path)
-        reader.setAutoTransform(True)
-        size = reader.size()
-        if max(size.width(), size.height()) > maximum:
-            size.scale(maximum, maximum, Qt.KeepAspectRatio)
-            reader.setScaledSize(size.expandedTo(QSize(1, 1)))
-        return reader
+        return artwork_reader(path, maximum)
 
     def _start_avatar_movie(self):
         if (not self._gif_size.isValid() or self._avatar_movie is not None or not self.isVisible()
@@ -202,26 +215,35 @@ class MvpBanner(QWidget):
             painter.setOpacity(1 - self._ease.valueForProgress(reveal))
             self._draw_band(painter, (self.WIDTH - width) / 2, width, '#fcfcfa', 255)
 
-    def _draw_band(self, painter, left, width, color, alpha):
-        gradient = QLinearGradient(left, 0, left + width, 0)
-        color = QColor(color)
-        for position, opacity in ((0, 0), (.15, alpha), (.85, alpha), (1, 0)):
-            color.setAlpha(opacity)
-            gradient.setColorAt(position, color)
-        painter.fillRect(QRectF(left, self.BAND_TOP, width, self.BAND_HEIGHT), gradient)
-
     def _draw_panel(self, painter, elapsed, pixel_scale):
+        pixel_scale = normalized_scale(pixel_scale)
         if self._panel_cache_key != pixel_scale:
             self._cache_panel(pixel_scale)
         rect = QRectF(0, 0, self.WIDTH, self.HEIGHT)
-        source = QRectF(0, 0, self.WIDTH * pixel_scale, self.HEIGHT * pixel_scale)
+        source = QRectF(self._panel_background.rect())
         painter.drawPixmap(rect, self._panel_background, source)
         self._draw_mosaic(painter, elapsed)
         if self._gif_size.isValid():
             self._draw_avatar(painter)
         painter.drawPixmap(rect, self._panel_details, source)
+        if self._award_cache_key != pixel_scale:
+            self._panel_award = QPixmap(self._panel_background.size())
+            self._panel_award.fill(Qt.transparent)
+            with QPainter(self._panel_award) as award_painter:
+                award_painter.setRenderHints(QPainter.Antialiasing | QPainter.SmoothPixmapTransform)
+                award_painter.scale(pixel_scale, pixel_scale)
+                self._draw_award(award_painter)
+            self._award_cache_key = pixel_scale
+        painter.drawPixmap(rect, self._panel_award, source)
 
     def _cache_panel(self, pixel_scale):
+        prepared = self._prewarm_cache.lookup(self._cache_owner, self._render_content, pixel_scale)
+        if prepared is not None:
+            team = 'T' if self._palette == PALETTES['T'] else 'CT'
+            self._panel_background, self._panel_details = (
+                QPixmap.fromImage(image) for image in prepared.panels[team])
+            self._panel_cache_key = pixel_scale
+            return
         size = QSize(ceil(self.WIDTH * pixel_scale), ceil(self.HEIGHT * pixel_scale))
         self._panel_background = QPixmap(size)
         self._panel_details = QPixmap(size)
@@ -255,53 +277,3 @@ class MvpBanner(QWidget):
             tile.setAlpha(alpha)
             painter.setBrush(tile)
             painter.drawRects(rects)
-
-    def _draw_avatar(self, painter):
-        palette = self._palette
-        painter.fillRect(AVATAR_RECT.adjusted(-1, -1, 1, 1), QColor(palette.avatar_border))
-        painter.fillRect(AVATAR_RECT, QColor(palette.avatar_background))
-        avatar = self._avatar_movie.currentPixmap() if self._avatar_movie is not None else self._avatar
-        if avatar.isNull():
-            avatar = self._avatar
-        if avatar.isNull():
-            self._draw_text(painter, AVATAR_RECT, 'MVP', 20, palette.name, True, Qt.AlignCenter)
-        else:
-            self._draw_square_artwork(painter, AVATAR_RECT, avatar)
-
-    def _draw_details(self, painter):
-        palette = self._palette
-        if not self._cover.isNull():
-            painter.fillRect(COVER_RECT.adjusted(-1, -1, 1, 1), QColor(palette.avatar_background))
-            self._draw_square_artwork(painter, COVER_RECT, self._cover)
-
-        award, name, music = self._text
-        badge_font = self._font(15, True, 21)
-        badge_width = min(356, QFontMetrics(badge_font).horizontalAdvance(award) + 14)
-        painter.fillRect(QRectF(215, 12, badge_width, 21), QColor(palette.badge))
-        self._draw_text(painter, QRectF(222, 12, badge_width - 14, 21), award, 15, palette.badge_text, True)
-        self._draw_text(painter, QRectF(215, 34, 356, 27), name, 25, palette.name, True)
-        self._draw_text(painter, QRectF(215, 67, 356, 17), music, 13, palette.music)
-
-    @staticmethod
-    def _draw_square_artwork(painter, rect, pixmap):
-        side = min(pixmap.width(), pixmap.height())
-        crop = QRectF((pixmap.width() - side) // 2, (pixmap.height() - side) // 2, side, side)
-        painter.drawPixmap(rect, pixmap, crop)
-
-    def _font(self, size, bold, line_height=None):
-        font = QFont(self.DEFAULT_FONT_FAMILY)
-        if self._font_family and self._font_family != self.DEFAULT_FONT_FAMILY:
-            font.setFamilies([self._font_family, self.DEFAULT_FONT_FAMILY])
-        font.setPixelSize(size)
-        font.setBold(bold)
-        if self._font_family not in ('', self.DEFAULT_FONT_FAMILY) and line_height is not None:
-            height = QFontMetrics(font).height()
-            if height > line_height:
-                font.setPixelSize(max(1, int(size * line_height / height)))
-        return font
-
-    def _draw_text(self, painter, rect, text, size, color, bold=False, alignment=Qt.AlignLeft | Qt.AlignVCenter):
-        font = self._font(size, bold, rect.height())
-        painter.setFont(font)
-        painter.setPen(QColor(color))
-        painter.drawText(rect, alignment, QFontMetrics(font).elidedText(text, Qt.ElideRight, int(rect.width())))

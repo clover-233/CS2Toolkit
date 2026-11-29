@@ -22,7 +22,7 @@ from app.logic.flash_diagnostics import record
 from app.logic.browser_media_bridge import BrowserMediaBridge
 from app.logic.go_pet_manager import GoPetManager
 from app.logic.launch_manager import LaunchManager
-from app.release_endpoints import UPDATE_URL
+from app.updates.controller import AutoUpdater
 from app.ui.animations import AnimationManager
 from app.ui.fluent_dialogs import TextInputDialog
 from app.ui.pages.home_page import HomePage
@@ -36,13 +36,10 @@ import app.assets.video_resources  # noqa: F401
 class GsiSignalEmitter(QObject):
     data_received = Signal(dict)
 
-class UpdateSignalEmitter(QObject):
-    update_found = Signal(dict)
-
 class CS2Tool(FluentWindow):
     def __init__(self):
         super().__init__()
-        self.version = "1.6.0"
+        self.version = "1.6.1"
         self._last_received_flash = None
         self.repo_url = "https://github.com/clover-233/CS2Toolkit"
         self.is_dark_mode = False
@@ -66,10 +63,12 @@ class CS2Tool(FluentWindow):
 
         self.animation_manager = AnimationManager(self)
         self.gsi_manager = GSIManager(config_manager=self.config_manager)
+        self._gsi_cfg_last_notice = None
         self.visual_handler = VisualHandler(self.config_manager)
         self.music_box = MusicBoxController(self.config_manager, self)
         self.music_box.mvp_banner_requested.connect(self.visual_handler.overlay.show_mvp_banner)
         self.music_box.mvp_banner_hidden.connect(self.visual_handler.overlay.hide_mvp_banner)
+        self.music_box.mvp_banner_prepare_requested.connect(self.visual_handler.overlay.prepare_mvp_banner)
         self.music_box.diagnostic.connect(lambda event, details: record(event, **details))
         record('toolkit_started', version=self.version)
         QApplication.instance().aboutToQuit.connect(self.music_box.cleanup)
@@ -89,8 +88,12 @@ class CS2Tool(FluentWindow):
         self.gsi_signal_emitter.data_received.connect(self.handle_gsi_data_on_ui_thread)
         self.gsi_manager.register_data_callback(self.handle_gsi_data_from_thread)
 
-        self.update_signal_emitter = UpdateSignalEmitter()
-        self.update_signal_emitter.update_found.connect(self.show_update_dialog)
+        self.auto_updater = AutoUpdater(self.version, self.config_manager.work_dir, self)
+        self.auto_updater.status.connect(self._update_status)
+        QApplication.instance().aboutToQuit.connect(self.auto_updater.shutdown)
+        self._update_manual = False
+        self._update_download_notice = False
+        self._update_ready_notice = False
 
         self.bg_label = QLabel(self)
         self.bg_label.lower()
@@ -174,7 +177,7 @@ class CS2Tool(FluentWindow):
 
     def _deferred_startup_tasks(self):
         self.auto_detect_steam()
-        # This local repair build is checked manually from the About page.
+        self.auto_updater.start()
 
         # 启动 GSI Server（路径和配置生成已转移到 _perform_steam_detection 和 browse_steam 中处理）
         self.gsi_manager.start_server()
@@ -443,6 +446,23 @@ class CS2Tool(FluentWindow):
 
         QTimer.singleShot(10, self._perform_steam_detection)
 
+    def _sync_gsi_cfg(self):
+        ok, message = self.gsi_manager.create_gsi_cfg()
+        action = self.gsi_manager.last_cfg_action
+        if action == 'unchanged':
+            return ok, message
+        signature = (self.gsi_manager.cs2_path, self.gsi_manager.current_port, action, message)
+        running = LaunchManager.is_cs2_running() if ok else False
+        if ok or signature != self._gsi_cfg_last_notice:
+            record('gsi_config_sync', action=action, port=self.gsi_manager.current_port,
+                   restart_required=running, **({'error': message} if not ok else {}))
+            if not ok:
+                self.show_warning("GSI配置未更新", message, duration=10000)
+            elif running:
+                self.show_warning("GSI配置已自动更新", "已同步当前版本的 GSI 配置。CS2 正在运行，请重启游戏以加载新配置。", duration=10000)
+            self._gsi_cfg_last_notice = signature
+        return ok, message
+
     def _perform_steam_detection(self):
         # 优先使用配置中保存的路径
         saved_steam_path = self.config_manager.get("steam_path")
@@ -450,9 +470,9 @@ class CS2Tool(FluentWindow):
             self.steam_path = saved_steam_path
             self.update_home_status()
 
-            # 如果是优先从配置加载的，也要顺便给 GSI 生成一次配置，防止用户重装了游戏但路径没变
+            # Compare against the current template even when reusing a saved path.
             self.gsi_manager.set_cs2_path(self.steam_path)
-            self.gsi_manager.create_gsi_cfg()
+            self._sync_gsi_cfg()
             self._repair_current_font_if_needed(silent=True)
             return
 
@@ -464,7 +484,7 @@ class CS2Tool(FluentWindow):
 
             # 检测到新路径后自动生成配置
             self.gsi_manager.set_cs2_path(self.steam_path)
-            self.gsi_manager.create_gsi_cfg()
+            self._sync_gsi_cfg()
             self._repair_current_font_if_needed(silent=True)
 
             self.update_recent_activity("自动检测CS2路径成功")
@@ -485,7 +505,7 @@ class CS2Tool(FluentWindow):
 
                 # 手动选择后也自动生成一次
                 self.gsi_manager.set_cs2_path(self.steam_path)
-                self.gsi_manager.create_gsi_cfg()
+                self._sync_gsi_cfg()
                 self._repair_current_font_if_needed(silent=True)
 
                 self.update_recent_activity(f"手动设置CS2路径为: {path}")
@@ -612,9 +632,7 @@ class CS2Tool(FluentWindow):
             # Always write the port that was actually bound, rather than leaving
             # CS2 posting to the old listener.
             if self.gsi_manager.cs2_path:
-                cfg_ok, cfg_message = self.gsi_manager.create_gsi_cfg()
-                if not cfg_ok:
-                    self.show_warning("GSI配置未更新", cfg_message, duration=10000)
+                self._sync_gsi_cfg()
             if hasattr(self, 'home_tab'):
                 self.home_tab.status_gsi_server.setText(f"服务运行中...")
                 self.home_tab.status_gsi_server.setStyleSheet("color: green;")
@@ -1002,54 +1020,33 @@ class CS2Tool(FluentWindow):
         self.update_recent_activity("查看音效替换教程")
 
     def check_for_updates(self):
-        thread = threading.Thread(target=self._update_check_thread, daemon=True)
-        thread.start()
+        self._update_manual = True
+        if not self.auto_updater.start():
+            self.show_info("检查更新", "正在检查或预下载更新，请稍候。")
 
-    def _update_check_thread(self):
-        import requests
-        current_version = self.version
-        try:
-            proxies = {
-              "http": None,
-              "https": None,
+    def _update_status(self, state, details):
+        record('auto_update_' + state, **details)
+        version = details.get('version', '')
+        if state == 'downloading' and not self._update_download_notice:
+            self._update_download_notice = True
+            self.tray_icon.showMessage("CS2 工具箱自动更新",
+                f"正在后台自动预下载 {version}，下载完成后将在完全退出工具时安装。",
+                QSystemTrayIcon.MessageIcon.Information, 8000)
+        elif state == 'ready' and not self._update_ready_notice:
+            self._update_ready_notice = True
+            self.tray_icon.showMessage("CS2 工具箱更新已就绪",
+                f"{version} 已通过校验，将在完全退出时安装。最小化到托盘不会更新。",
+                QSystemTrayIcon.MessageIcon.Information, 8000)
+        elif state in ('current', 'no_release', 'failed', 'source_mode') and self._update_manual:
+            messages = {
+                'current': '当前版本及程序文件已与发布包一致。',
+                'no_release': '更新线路暂未发布可用的安装包。',
+                'failed': '暂时无法获取通过校验的更新包，当前版本保持可用；下次启动会重试。',
+                'source_mode': '源码运行模式只检查版本，请通过 Git 同步源码。',
             }
-            response = requests.get(UPDATE_URL, timeout=5, proxies=proxies)
-            if response.status_code == 200:
-                latest_version_data = response.json()
-                latest_version = latest_version_data.get("version")
-                if latest_version and latest_version != current_version:
-                    self.update_signal_emitter.update_found.emit(latest_version_data)
-                elif latest_version and latest_version == current_version:
-                    self.update_signal_emitter.update_found.emit({"version": latest_version, "is_latest": True})
-        except requests.RequestException as e:
-            print(f"检查更新失败: {e}")
-
-    def show_update_dialog(self, version_data):
-        # json文件格式
-        # {
-        #   "version": "最新的版本号(✪ω✪)",
-        #   "update_log": "更新日志的具体说明(*^▽^*)",
-        #   "download_url": "下载链接o(´^｀)o"
-        # }
-        if version_data.get("is_latest", False):
-            self.show_info("检查更新", "当前已是最新版本")
-            return
-        latest_version = version_data.get("version", "N/A")
-        update_log = version_data.get("update_log", "无更新日志。")
-        download_url = version_data.get("download_url", "")
-
-        title = f"发现新版本: {latest_version}"
-        content = f"检测到新版本，是否立即更新？\n\n更新日志:\n{update_log}"
-
-        msg_box = MessageBox(title, content, self)
-        msg_box.yesButton.setText("立即更新")
-        msg_box.cancelButton.setText("忽略此版本")
-
-        if msg_box.exec():
-            if download_url:
-                QDesktopServices.openUrl(QUrl(download_url))
-        else:
-            self.show_warning("已忽略更新", "您拒绝更新到最新版本，在此版本中遇到任何问题请勿向作者报告！")
+            self.show_info("检查更新", messages[state])
+        if state in ('ready', 'current', 'no_release', 'failed', 'source_mode'):
+            self._update_manual = False
 
     def closeEvent(self, event):
         if self._force_quit:
