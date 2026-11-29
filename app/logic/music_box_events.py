@@ -86,6 +86,9 @@ class MusicEventEngine:
         self.team_selection_done = False
         self.health = None
         self.mvps = None
+        self.round_kills = None
+        self._round_kill_baseline = None
+        self._last_match_kills = None
         self.bomb_state = ''
         self.local_id = ''
         self.planting_player = ''
@@ -154,7 +157,8 @@ class MusicEventEngine:
         if map_name:
             self.map_name = map_name
         round_number = map_info.get('round')
-        if round_number is not None and round_number != self.round_number:
+        round_changed = round_number is not None and round_number != self.round_number
+        if round_changed:
             self.round_paused = False
             self.pause_source = ''
             self.pause_field = ''
@@ -272,6 +276,7 @@ class MusicEventEngine:
                 self.gsi_plant_delay_ms = round(median(self._plant_delays))
         candidates = []
         entered_menu = activity == 'menu' and not phase and map_info.get('phase') not in ('live', 'warmup')
+        self._track_round_kills(player, local, phase, round_changed, entered_menu)
         was_selecting = self.selecting_team
         # GSI exposes map/team state rather than a team-menu visibility event.
         # Only infer initial selection from an identified, unassigned local
@@ -431,6 +436,42 @@ class MusicEventEngine:
         if bomb_state in ('defused', 'exploded') and self.current_cue and self.current_cue.event.startswith('bomb_'):
             return self._emit('stop', now)
         return None
+
+    def _track_round_kills(self, player, local, phase, round_changed, entered_menu):
+        if entered_menu:
+            self.round_kills = self._round_kill_baseline = self._last_match_kills = None
+            return
+        if (round_changed and phase != 'over') or (
+                phase == 'freezetime' and self.phase != 'freezetime') or (
+                phase == 'live' and self.phase == 'over'):
+            self.round_kills = self._round_kill_baseline = None
+        active_phase = phase or self.phase
+        if not local or not player or active_phase not in ('freezetime', 'live', 'over'):
+            return
+
+        round_kills = number(object_node(player.get('state')).get('round_kills'))
+        match_kills = number(object_node(player.get('match_stats')).get('kills'))
+        if match_kills is not None and (match_kills < 0 or not match_kills.is_integer()):
+            match_kills = None
+        if match_kills is not None:
+            if self._last_match_kills is not None and match_kills < self._last_match_kills:
+                self.round_kills = self._round_kill_baseline = None
+            self._last_match_kills = match_kills
+            if phase == 'freezetime':
+                self._round_kill_baseline = match_kills
+
+        if phase == 'freezetime':
+            self.round_kills = None if self._round_kill_baseline is None else 0
+            return
+        if round_kills is not None and round_kills >= 0 and round_kills.is_integer():
+            # A result can arrive after the game's per-round counter has reset.
+            if active_phase != 'over' or self.round_kills is None or round_kills >= self.round_kills:
+                self.round_kills = int(round_kills)
+                if match_kills is not None and match_kills >= round_kills:
+                    self._round_kill_baseline = match_kills - round_kills
+                return
+        if self._round_kill_baseline is not None and match_kills is not None:
+            self.round_kills = max(self.round_kills or 0, int(match_kills - self._round_kill_baseline))
 
     def confirm_pause_visual(self, paused, observed_at):
         now = self.clock()

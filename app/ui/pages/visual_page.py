@@ -4,7 +4,7 @@ from ...logic.kill_icon_config import apply_gif_size_default, gif_max_duration_m
 from ..kill_icon_label import KillIconLabel
 from PySide6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QLabel, QFileDialog, QColorDialog
 from PySide6.QtCore import Qt, QTimer, QSize, QPropertyAnimation, QSignalBlocker
-from qfluentwidgets import (ScrollArea, SettingCardGroup, SwitchSettingCard, SettingCard,
+from qfluentwidgets import (ScrollArea, SettingCardGroup, SettingCard,
                            PushSettingCard, PushButton, FluentIcon as FIF, LineEdit, MessageBoxBase, SubtitleLabel, BodyLabel, SwitchButton, Slider, InfoBar, DoubleSpinBox)
 
 
@@ -17,18 +17,66 @@ def _web_only_targets(config_manager, visual_config):
 
 
 class VisualSettingCard(SettingCard):
-    def __init__(self, icon, title, content=None, parent=None):
+    def __init__(self, icon, title, content=None, parent=None, preview_text=None):
         super().__init__(icon, title, content, parent)
 
+        self.preview_btn = PushButton(preview_text, self) if preview_text else None
         self.setting_btn = PushButton("设置", self)
         self.switch_btn = SwitchButton("关", self)
         self.switch_btn.setOnText("开")
         self.switch_btn.setOffText("关")
 
+        if self.preview_btn:
+            self.hBoxLayout.addWidget(self.preview_btn, 0, Qt.AlignmentFlag.AlignRight)
+            self.hBoxLayout.addSpacing(8)
         self.hBoxLayout.addWidget(self.setting_btn, 0, Qt.AlignmentFlag.AlignRight)
         self.hBoxLayout.addSpacing(16)
         self.hBoxLayout.addWidget(self.switch_btn, 0, Qt.AlignmentFlag.AlignRight)
         self.hBoxLayout.addSpacing(16)
+
+
+class CompatibilityDialog(MessageBoxBase):
+    def __init__(self, config_manager, parent=None):
+        super().__init__(parent)
+        self.config_manager = config_manager
+        self.titleLabel = SubtitleLabel("兼容性", self)
+        self.viewLayout.addWidget(self.titleLabel)
+
+        self.borderless_switch = SwitchButton(self)
+        self.borderless_switch.setOnText("开")
+        self.borderless_switch.setOffText("关")
+        self.borderless_switch.setChecked(config_manager.get("launch_borderless", True))
+        self.borderless_switch.checkedChanged.connect(self._on_borderless_changed)
+        borderless_layout = QHBoxLayout()
+        borderless_layout.addWidget(BodyLabel("无边框窗口兼容模式"))
+        borderless_layout.addStretch()
+        borderless_layout.addWidget(self.borderless_switch)
+        self.viewLayout.addLayout(borderless_layout)
+        borderless_hint = BodyLabel("通过工具启动游戏时附加 -windowed -noborder，更改后需重启游戏。")
+        borderless_hint.setWordWrap(True)
+        self.viewLayout.addWidget(borderless_hint)
+
+        self.vulkan_switch = SwitchButton(self)
+        self.vulkan_switch.setOnText("开")
+        self.vulkan_switch.setOffText("关")
+        self.vulkan_switch.setChecked(config_manager.get("launch_use_vulkan", False))
+        self.vulkan_switch.checkedChanged.connect(self._on_vulkan_changed)
+        vulkan_layout = QHBoxLayout()
+        vulkan_layout.addWidget(BodyLabel("全屏支持（Vulkan）"))
+        vulkan_layout.addStretch()
+        vulkan_layout.addWidget(self.vulkan_switch)
+        self.viewLayout.addLayout(vulkan_layout)
+        vulkan_hint = BodyLabel("通过工具启动 CS2 时附加 -vulkan，提升全屏模式下视觉覆盖兼容性。")
+        vulkan_hint.setWordWrap(True)
+        self.viewLayout.addWidget(vulkan_hint)
+        self.widget.setMinimumWidth(420)
+
+    def _on_borderless_changed(self, checked):
+        self.config_manager.set("launch_borderless", checked)
+
+    def _on_vulkan_changed(self, checked):
+        self.config_manager.set("launch_use_vulkan", checked)
+
 
 class VisualConfigDialog(MessageBoxBase):
     def __init__(self, config_manager, dialog_type, parent=None):
@@ -631,13 +679,6 @@ class VisualPage(ScrollArea):
         self.boss_key_card.switch_btn.setChecked(self.visual_config.get('boss_key_enabled', False))
         self.boss_key_card.switch_btn.blockSignals(False)
 
-        self.fullscreen_support_card.switchButton.blockSignals(True)
-        self.fullscreen_support_card.switchButton.setChecked(self.config_manager.get('launch_use_vulkan', False))
-        self.fullscreen_support_card.switchButton.blockSignals(False)
-        self.borderless_card.switchButton.blockSignals(True)
-        self.borderless_card.switchButton.setChecked(self.config_manager.get('launch_borderless', True))
-        self.borderless_card.switchButton.blockSignals(False)
-
     def _save_config(self):
         self.config_manager.set('visual', self.visual_config)
 
@@ -649,38 +690,14 @@ class VisualPage(ScrollArea):
             icon=FIF.PHOTO,
             title="自定义闪光效果",
             content="当被闪白时，在屏幕上叠加自定义图片",
-            parent=self.practical_group
+            parent=self.practical_group,
+            preview_text="预览闪光"
         )
         self.flash_card.switch_btn.setChecked(self.visual_config.get('flash_enabled', False))
         self.flash_card.switch_btn.checkedChanged.connect(self._on_flash_switch_changed)
         self.flash_card.setting_btn.clicked.connect(lambda: self._open_settings('flash'))
+        self.flash_card.preview_btn.clicked.connect(self._preview_flash)
         self.practical_group.addSettingCard(self.flash_card)
-
-        self.flash_test_card = PushSettingCard(
-            text="预览闪光（2.5 秒）", icon=FIF.PHOTO,
-            title="测试图片显示", content="先在桌面预览，再进入游戏检查闪光联动",
-            parent=self.practical_group)
-        self.flash_test_card.clicked.connect(self._preview_flash)
-        self.practical_group.addSettingCard(self.flash_test_card)
-
-        self.borderless_card = SwitchSettingCard(
-            icon=FIF.GAME, title="无边框窗口兼容模式",
-            content="通过工具启动游戏时附加 -windowed -noborder；更改后需重启游戏",
-            parent=self.practical_group)
-        self.borderless_card.switchButton.setChecked(self.config_manager.get('launch_borderless', True))
-        self.borderless_card.switchButton.checkedChanged.connect(
-            lambda checked: self.config_manager.set('launch_borderless', checked))
-        self.practical_group.addSettingCard(self.borderless_card)
-
-        self.fullscreen_support_card = SwitchSettingCard(
-            icon=FIF.GAME,
-            title="全屏支持（Vulkan）",
-            content="通过本工具启动 CS2 时自动附加 -vulkan，提升全屏模式下视觉覆盖兼容性",
-            parent=self.practical_group
-        )
-        self.fullscreen_support_card.switchButton.setChecked(self.config_manager.get('launch_use_vulkan', False))
-        self.fullscreen_support_card.switchButton.checkedChanged.connect(self._on_fullscreen_support_changed)
-        self.practical_group.addSettingCard(self.fullscreen_support_card)
 
         # 2. 击杀图标设置
         self.kill_icon_card = VisualSettingCard(
@@ -693,6 +710,15 @@ class VisualPage(ScrollArea):
         self.kill_icon_card.switch_btn.checkedChanged.connect(self._on_kill_icon_switch_changed)
         self.kill_icon_card.setting_btn.clicked.connect(lambda: self._open_settings('kill_icon'))
         self.practical_group.addSettingCard(self.kill_icon_card)
+
+        self.compatibility_card = PushSettingCard(
+            text="设置",
+            icon=FIF.GAME,
+            title="兼容性",
+            content="配置无边框窗口模式与 Vulkan 全屏支持",
+            parent=self.practical_group)
+        self.compatibility_card.clicked.connect(self._open_compatibility_settings)
+        self.practical_group.addSettingCard(self.compatibility_card)
 
         self.layout.addWidget(self.practical_group)
 
@@ -741,6 +767,9 @@ class VisualPage(ScrollArea):
         if type == 'boss_key':
             self._update_ui_from_config()
 
+    def _open_compatibility_settings(self):
+        CompatibilityDialog(self.config_manager, self).exec()
+
     def _refresh_flash_status(self):
         handler = getattr(self.parent_window, 'visual_handler', None)
         if handler:
@@ -777,6 +806,3 @@ class VisualPage(ScrollArea):
         self._save_config()
         if hasattr(self.parent_window, 'update_home_status'):
             self.parent_window.update_home_status()
-
-    def _on_fullscreen_support_changed(self, is_checked):
-        self.config_manager.set('launch_use_vulkan', is_checked)

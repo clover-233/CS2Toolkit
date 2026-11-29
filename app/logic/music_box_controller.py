@@ -10,10 +10,11 @@ from .music_box_library import MusicKitLibrary, event_options, validate_clip
 from .music_box_player import MusicBoxPlayer
 from .music_bomb_visual import BombVisualMonitor
 from .music_round_clock import RoundClockMonitor
+from .mvp_banner_settings import MVP_AWARD, mvp_banner_settings
 
 DEFAULT_SETTINGS = {'enabled': False, 'volume': 50, 'selected_kit': '',
                     'estimate_timers': True, 'bomb_seconds': 40, 'c4_warning_lead_ms': 500,
-                    'gsi_plant_delay_ms': 0}
+                    'gsi_plant_delay_ms': 0, 'mvp_banner': None}
 
 
 class MusicBoxController(QObject):
@@ -23,6 +24,8 @@ class MusicBoxController(QObject):
     diagnostic = Signal(str, dict)
     visual_status_changed = Signal(str)
     round_time_changed = Signal(object)
+    mvp_banner_requested = Signal(dict, int, dict)
+    mvp_banner_hidden = Signal()
 
     def __init__(self, config_manager, parent=None, player=None):
         super().__init__(parent)
@@ -32,6 +35,7 @@ class MusicBoxController(QObject):
         saved = config_manager.get('music_box', {})
         if isinstance(saved, dict):
             self.settings.update({key: saved[key] for key in DEFAULT_SETTINGS if key in saved})
+        self.settings['mvp_banner'] = mvp_banner_settings(self.settings['mvp_banner'])
         for key, low, high in (('volume', 0, 100), ('bomb_seconds', 11, 180),
                                ('c4_warning_lead_ms', 0, 2000), ('gsi_plant_delay_ms', 0, 3000)):
             try:
@@ -125,13 +129,53 @@ class MusicBoxController(QObject):
     def _queue_save(self):
         self.save_timer.start(250)
 
+    def set_mvp_banner(self, settings):
+        settings = mvp_banner_settings(settings)
+        if self.kit is not None:
+            self.kit = self.library.assign_mvp_banner(self.kit['id'], settings)
+            self.settings['mvp_banner']['avatar'] = settings['avatar']
+        else:
+            self.settings['mvp_banner'] = settings
+        self._queue_save()
+        if not settings['enabled']:
+            self.mvp_banner_hidden.emit()
+
+    def current_mvp_banner(self):
+        local = self.settings['mvp_banner']
+        if self.kit is None or 'mvp_banner' not in self.kit:
+            return mvp_banner_settings(local)
+        settings = mvp_banner_settings(dict(self.kit['mvp_banner'], avatar=local['avatar']))
+        if settings['music_cover']:
+            folder = self.library.directory(self.kit['id'])
+            settings['music_cover'] = str((folder / settings['music_cover']).absolute())
+        return settings
+
+    def mvp_banner_content(self, settings, player_name='', round_kills=None):
+        settings = mvp_banner_settings(settings)
+        kills = settings['kills'] if settings['kills'] is not None else round_kills
+        award = settings['award']
+        if kills is None and award == MVP_AWARD:
+            award = '回合 MVP'
+        return {
+            'avatar': settings['avatar'],
+            'music_cover': settings['music_cover'],
+            'name': settings['name'] or player_name or '玩家',
+            'music': settings['music'] or (self.kit['name'] if self.kit else '创意音乐盒'),
+            'award': award.replace('{kills}', '—' if kills is None else str(kills)),
+            'font_family': settings['font_family'],
+        }
+
     def reload_library(self):
         self._cue_choice = None
+        previous = self.kit
         kits = self.library.list_kits()
         selected = next((kit for kit in kits if kit['id'] == self.settings['selected_kit']), None)
         if selected is None and kits:
             selected = kits[0]
         self.kit = selected
+        if ((previous or {}).get('id'), (previous or {}).get('mvp_banner')) != (
+                (selected or {}).get('id'), (selected or {}).get('mvp_banner')):
+            self.mvp_banner_hidden.emit()
         selected_id = selected['id'] if selected else ''
         if selected_id != self.settings['selected_kit']:
             self.settings['selected_kit'] = selected_id
@@ -140,6 +184,7 @@ class MusicBoxController(QObject):
 
     def select_kit(self, kit_id):
         self.stop()
+        self.mvp_banner_hidden.emit()
         self._cue_choice = None
         self.kit = self.library.load(kit_id) if kit_id else None
         self.settings['selected_kit'] = kit_id
@@ -152,6 +197,7 @@ class MusicBoxController(QObject):
         self.settings['enabled'] = bool(enabled)
         self._queue_save()
         if not enabled:
+            self.mvp_banner_hidden.emit()
             self._team_menu_open = False
             self._team_cue = self._team_return_choice = None
             self.stop()
@@ -426,6 +472,8 @@ class MusicBoxController(QObject):
             return
         first = self._last_gsi is None
         self._last_gsi = time.monotonic()
+        previous_phase = self.engine.phase
+        previous_map = self.engine.map_name
         cue = self.engine.process(state)
         self._sync_t_bomb_override_round()
         if self._t_bomb_override_round is not None:
@@ -435,6 +483,16 @@ class MusicBoxController(QObject):
                                       or object_node(state.get('bomb')).get('state') == 'exploded')
         map_info = object_node(state.get('map'))
         player = object_node(state.get('player'))
+        banner = (self.kit or {}).get('mvp_banner', self.settings['mvp_banner'])
+        if self.enabled and banner['enabled']:
+            if cue and cue.event == 'mvp':
+                name = player.get('name')
+                name = name.strip()[:48] if isinstance(name, str) else ''
+                content = self.mvp_banner_content(self.current_mvp_banner(), name, self.engine.round_kills)
+                content['team'] = self.engine.team or 'CT'
+                self.mvp_banner_requested.emit(content, banner['seconds'] * 1000, banner['layout'])
+            elif previous_map != self.engine.map_name or (previous_phase == 'over' and self.engine.phase != 'over'):
+                self.mvp_banner_hidden.emit()
         if 'phase' in map_info:
             self._clock_map_live = map_info['phase'] == 'live'
         self._clock_menu = player.get('activity') == 'menu'
@@ -808,6 +866,7 @@ class MusicBoxController(QObject):
                 self._update_clock_context()
                 return
             self.engine.reset()
+            self.mvp_banner_hidden.emit()
             self._clear_pause_state()
             self._last_gsi = None
             self._update_visual_context()
@@ -826,6 +885,7 @@ class MusicBoxController(QObject):
         if self._closed:
             return
         self._closed = True
+        self.mvp_banner_hidden.emit()
         self._clear_pause_state()
         self._clear_playback_protection()
         self.visual_monitor.stop()

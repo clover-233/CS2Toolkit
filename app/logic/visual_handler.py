@@ -17,9 +17,11 @@ from .target_media_controller import (TargetMediaController, foreground_media_ta
                                       default_media_target, activate_media_window)
 from .death_switch_guard import DeathSwitchGuard
 from .kill_icon_config import apply_gif_size_default, gif_max_duration_ms
+from .mvp_banner_layout import mvp_banner_rect, normalize_mvp_banner_layout
 from .flash_background import (PreFlashCache, compose_flash_image,
                                image_has_transparency, flash_image_extensions)
 from ..ui.kill_icon_label import KillIconLabel
+from ..ui.mvp_banner import MvpBanner
 
 
 class FlashSurface(QLabel):
@@ -77,6 +79,11 @@ class OverlayWindow(QWidget):
         self.flash_label = FlashSurface(self.windowFlags())
         self.flash_label.setAlignment(Qt.AlignCenter)
         # 不隐藏 flash_label，只通过透明度控制
+
+        self.mvp_banner = MvpBanner(self)
+        self._mvp_banner_layout = normalize_mvp_banner_layout()
+        self.mvp_banner.hide()
+        self.mvp_banner.playback_finished.connect(self._sync_media_visibility)
 
 
         self.death_label = QLabel(self)
@@ -197,8 +204,10 @@ class OverlayWindow(QWidget):
         self._sync_media_visibility()
 
     def _sync_media_visibility(self):
+        self.mvp_banner.setVisible(
+            self.mvp_banner.is_playing() and self._game_focused and not self._preview_active)
         has_content = any(not widget.isHidden() for widget in (
-            self.death_label, self.video_widget, self.kill_icon_label, self.kill_video_widget))
+            self.death_label, self.video_widget, self.kill_icon_label, self.kill_video_widget, self.mvp_banner))
         opacity = 1.0 if has_content and (self._game_focused or self._preview_active) else 0.0
         if self.windowOpacity() != opacity:
             self.setWindowOpacity(opacity)
@@ -219,6 +228,7 @@ class OverlayWindow(QWidget):
             self.flash_label.setWindowOpacity(opacity)
 
     def closeEvent(self, event):
+        self.hide_mvp_banner()
         self.kill_icon_timer.stop()
         self.kill_icon_label.clear_media()
         self.kill_media_player.stop()
@@ -249,6 +259,23 @@ class OverlayWindow(QWidget):
         icon_y = self.height() - icon_h - self.kill_icon_bottom
         self.kill_icon_label.setGeometry(icon_x, icon_y, icon_w, icon_h)
         self.kill_video_widget.setGeometry(icon_x, icon_y, icon_w, icon_h)
+
+        self._layout_mvp_banner()
+
+    def _layout_mvp_banner(self):
+        self.mvp_banner.setGeometry(mvp_banner_rect(self.rect(), self._mvp_banner_layout))
+
+    def show_mvp_banner(self, content, duration_ms, layout=None):
+        self._mvp_banner_layout = normalize_mvp_banner_layout(layout)
+        self._layout_mvp_banner()
+        self.mvp_banner.set_content(**content)
+        self.mvp_banner.raise_()
+        self.mvp_banner.play(duration_ms)
+        self._sync_media_visibility()
+
+    def hide_mvp_banner(self):
+        self.mvp_banner.stop()
+        self._sync_media_visibility()
 
     def set_flash_image(self, path, scale_mode="stretch"):
         changed = (
