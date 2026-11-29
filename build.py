@@ -136,6 +136,7 @@ def build_exe():
             "--include-module=PySide6.QtWebSockets",
             f"--include-data-dir={os.path.join(os.path.dirname(__file__), 'app', 'browser_extension')}=app/browser_extension",
             f"--include-data-files={os.path.join(project_root, 'app', 'updates', 'apply_update.ps1')}=app/updates/apply_update.ps1",
+            f"--include-data-files={os.path.join(project_root, 'app', 'updates', 'update_notice.ps1')}=app/updates/update_notice.ps1",
             "--assume-yes-for-downloads",
             "--output-dir=dist",
             f"--output-filename={output_filename}",

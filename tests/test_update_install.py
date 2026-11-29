@@ -10,6 +10,7 @@ import sys
 import tempfile
 import time
 import unittest
+from update_notice_helpers import launch_recorded_installer
 
 try:
     from app.updates import install
@@ -73,7 +74,7 @@ class UpdateInstallerTests(unittest.TestCase):
                                            Path(executable or sys.executable), pid)
 
     def run_helper(self, plan):
-        process = install.launch_install(plan)
+        process = launch_recorded_installer(install, plan, self.base)
         self.children.append(process)
         self.assertEqual(process.wait(timeout=25), 0)
         return json.loads((self.cache / 'install-result.json').read_text(encoding='utf-8-sig'))
@@ -99,7 +100,7 @@ class UpdateInstallerTests(unittest.TestCase):
         sleeper = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(3)'])
         self.children.append(sleeper)
         plan = self.plan(sleeper.pid)
-        helper = install.launch_install(plan)
+        helper = launch_recorded_installer(install, plan, self.base)
         self.children.append(helper)
         time.sleep(1)
         self.assertIsNone(helper.poll())

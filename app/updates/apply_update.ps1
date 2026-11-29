@@ -372,4 +372,24 @@ try {
         try { Write-CacheJson 'install-result.json' @{ status = $status; message = $message } } catch { exit 1 }
     } else { exit 1 }
 }
+if ($committed) {
+    # Notification is a post-commit best effort. It must never turn a successful
+    # update into a rollback, or advertise success before the final files exist.
+    try {
+        $noticeScript = [IO.Path]::Combine($PSScriptRoot, 'update_notice.ps1')
+        Assert-NoReparse $noticeScript
+        . $noticeScript
+        $notification = Show-UpdateCompletionNotice -Version $plan.version `
+            -ExecutablePath (File-Path $installRoot $alias)
+    } catch {
+        $notification = 'failed'
+    }
+    try {
+        $resultPath = [IO.Path]::Combine($safeCache, 'install-result.json')
+        Assert-NoReparse $resultPath
+        $result = Get-Content -LiteralPath $resultPath -Raw -Encoding UTF8 | ConvertFrom-Json
+        $result | Add-Member -NotePropertyName notification -NotePropertyValue $notification -Force
+        Write-CacheJson 'install-result.json' $result
+    } catch { }
+}
 exit 0

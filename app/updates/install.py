@@ -176,8 +176,8 @@ def create_install_plan(install_root: Path, stage_root: Path, manifest: dict,
     return plan_path
 
 
-def launch_install(plan_path: Path) -> subprocess.Popen:
-    """Copy the trusted helper out of the program tree and launch it hidden."""
+def prepare_install_helpers(plan_path: Path) -> tuple[Path, Path]:
+    """Copy trusted installer and notification code out of the runtime being updated."""
     plan_path = _absolute(plan_path)
     plan = json.loads(plan_path.read_text(encoding="utf-8-sig"))
     cache = _absolute(Path(plan["cache_root"]), directory=True)
@@ -187,8 +187,16 @@ def launch_install(plan_path: Path) -> subprocess.Popen:
     if Path(plan["script_path"]) != script:
         raise ValueError("Invalid independent installer script path")
     shutil.copyfile(Path(__file__).with_name("apply_update.ps1"), script)
+    notice = _absolute(cache / "update_notice.ps1")
+    shutil.copyfile(Path(__file__).with_name("update_notice.ps1"), notice)
+    return script, plan_path
+
+
+def launch_install(plan_path: Path) -> subprocess.Popen:
+    """Launch an independent installer in a hidden window, with STA for Windows UI."""
+    script, plan_path = prepare_install_helpers(plan_path)
     return subprocess.Popen([
-        "powershell.exe", "-NoLogo", "-NoProfile", "-NonInteractive",
+        "powershell.exe", "-NoLogo", "-NoProfile", "-NonInteractive", "-STA",
         "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden", "-File", str(script),
         "-PlanPath", str(plan_path),
     ], creationflags=subprocess.CREATE_NO_WINDOW, stdin=subprocess.DEVNULL,
