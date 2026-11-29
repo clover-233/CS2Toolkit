@@ -4,6 +4,7 @@ import os
 import re
 import shutil
 import stat
+import ssl
 import subprocess
 import sys
 import zipfile
@@ -153,6 +154,13 @@ def build_exe():
 
         if os.path.isfile(sponsorship_path):
             cmd.insert(cmd.index("--mingw64"), "--include-data-files=sponsorship.jpg=sponsorship.jpg")
+
+        # Some Python distributions enforce TLS policy using a file beside ssl.py.
+        # Carry that resource into standalone builds without changing the policy.
+        ssl_policy_path = os.path.join(os.path.dirname(ssl.__file__), 'codex-rejected-cas.pem')
+        if os.path.isfile(ssl_policy_path):
+            cmd.insert(cmd.index("--mingw64"),
+                       f"--include-data-files={ssl_policy_path}=codex-rejected-cas.pem")
 
         subprocess.run(cmd, check=True, cwd=project_root)
 

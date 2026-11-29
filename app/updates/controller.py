@@ -209,7 +209,8 @@ class AutoUpdater(QObject):
                         self._remove_download(folder)
             if self.context and self._resume_ready():
                 return
-            self._publish('failed' if found or client.errors else 'no_release')
+            self._publish('failed' if found or client.errors else 'no_release',
+                          sources=client.errors)
         except UpdateCancelled:
             pass
         except Exception as error:

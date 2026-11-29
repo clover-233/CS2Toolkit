@@ -184,7 +184,11 @@ class ReleaseClient:
                     if archives:
                         break
             except Exception as error:
-                self.errors.append({'source': source, 'error': type(error).__name__})
+                detail = {'source': source, 'error': type(error).__name__}
+                response = getattr(error, 'response', None)
+                if response is not None:
+                    detail['http_status'] = response.status_code
+                self.errors.append(detail)
 
     def download(self, release, destination, cancel, on_progress=None):
         if cancel.is_set():
