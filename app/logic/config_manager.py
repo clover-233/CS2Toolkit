@@ -12,10 +12,39 @@ IMPORT_SELECTION_DEFAULTS = {
     "video": True,
     "sound": True,
     "font": True,
-    "visual": True,
+    "visual_flash": True,
+    "visual_kill": True,
+    "visual_death": True,
     "gsi": True,
     "go_pet": True,
 }
+
+VISUAL_SECTIONS = ('visual_flash', 'visual_kill', 'visual_death')
+
+
+def visual_section(key):
+    if key.startswith('flash_'):
+        return 'visual_flash'
+    if key.startswith('kill_icon'):
+        return 'visual_kill'
+    if key.startswith(('death_', 'boss_key_')):
+        return 'visual_death'
+    return None
+
+
+def profile_selections(selections, *, importing=False):
+    """Accept legacy visual toggles as well as independent visual sections."""
+    if selections is None:
+        return dict(IMPORT_SELECTION_DEFAULTS)
+    selected = {key: importing for key in IMPORT_SELECTION_DEFAULTS}
+    selected.update({key: bool(value) for key, value in selections.items() if key in selected})
+    fallback = bool(selections.get('visual', importing))
+    if 'visual' not in selections and any(key in selections for key in VISUAL_SECTIONS):
+        fallback = False
+    for key in VISUAL_SECTIONS:
+        selected[key] = bool(selections.get(key, fallback))
+    return selected
+
 
 class ConfigManager:
     # 统一的配置管理器。
@@ -405,9 +434,17 @@ class ConfigManager:
         sections["font"] = any(
             key in imported_config for key in ["font_presets", "current_font", "current_font_path"]
         )
-        sections["visual"] = any(
-            key in imported_config for key in ["visual", "launch_use_vulkan"]
-        )
+        visual = imported_config.get('visual', {})
+        if not isinstance(visual, dict):
+            visual = {}
+        for key in visual:
+            section = visual_section(key)
+            if section:
+                sections[section] = True
+        # Legacy bundles containing only the shared visual controls remain usable.
+        if not any(sections[key] for key in VISUAL_SECTIONS) and (visual or 'launch_use_vulkan' in imported_config):
+            for key in VISUAL_SECTIONS:
+                sections[key] = True
         sections["gsi"] = any(
             key in imported_config for key in ["gsi_events", "gsi_enabled"]
         )
@@ -416,8 +453,7 @@ class ConfigManager:
 
     def export_config(self, export_zip_path, name, description="", selections=None):
         import copy
-        if selections is None:
-            selections = {"bg": True, "theme": True, "video": True, "sound": True, "font": True, "visual": True, "gsi": True, "go_pet": True}
+        selections = profile_selections(selections)
 
         export_data = copy.deepcopy(self.config)
         included_resources = []
@@ -506,23 +542,28 @@ class ConfigManager:
                     export_data.pop("gsi_events", None)
                     export_data.pop("gsi_enabled", None)
 
-                # 5. visual
-                if selections.get("visual"):
-                    included_resources.append("游戏内视觉效果配置")
-                    visual = export_data.get("visual", {})
-                    if "flash_path" in visual:
-                        visual["flash_path"] = _add_path(visual.get("flash_path"), "flash")
-                    if "death_media_path" in visual:
-                        visual["death_media_path"] = _add_path(visual.get("death_media_path"), "death")
-                    if "kill_icon_path" in visual:
-                        visual["kill_icon_path"] = _add_path(visual.get("kill_icon_path"), "kill_icon")
-                    if "kill_icons_1_5" in visual:
-                        for k in visual["kill_icons_1_5"]:
-                            k["path"] = _add_path(k.get("path"), "kill_icon")
-                    export_data["visual"] = visual
+                # 5. Independently selected visual settings and their resources.
+                all_visual = all(selections[key] for key in VISUAL_SECTIONS)
+                visual = export_data.get('visual', {})
+                visual = {key: value for key, value in visual.items()
+                          if selections.get(visual_section(key), all_visual)}
+                for section, label in (('visual_flash', '闪光替换配置'),
+                                       ('visual_kill', '击杀图标配置'),
+                                       ('visual_death', '死亡效果与切屏配置')):
+                    if selections[section]:
+                        included_resources.append(label)
+                for key, category in (('flash_path', 'flash'), ('death_media_path', 'death'),
+                                      ('kill_icon_path', 'kill_icon')):
+                    if key in visual:
+                        visual[key] = _add_path(visual.get(key), category)
+                for icon in visual.get('kill_icons_1_5', []):
+                    icon['path'] = _add_path(icon.get('path'), 'kill_icon')
+                if any(selections[key] for key in VISUAL_SECTIONS):
+                    export_data['visual'] = visual
                 else:
-                    export_data.pop("visual", None)
-                    export_data.pop("launch_use_vulkan", None)
+                    export_data.pop('visual', None)
+                if not all_visual:
+                    export_data.pop('launch_use_vulkan', None)
 
                 # 6. go_pet
                 if selections.get("go_pet"):
@@ -602,9 +643,7 @@ class ConfigManager:
     def import_config(self, import_zip_path, selections=None):
         extract_dir = os.path.join(self.work_dir, "imported", uuid.uuid4().hex[:8])
         os.makedirs(extract_dir, exist_ok=True)
-        selected = dict(IMPORT_SELECTION_DEFAULTS)
-        if selections:
-            selected.update({key: bool(value) for key, value in selections.items()})
+        selected = profile_selections(selections, importing=True)
 
         try:
             with zipfile.ZipFile(import_zip_path, 'r') as zipf:
@@ -703,7 +742,6 @@ class ConfigManager:
                 "video": ["video_presets", "current_video", "current_video_path"],
                 "sound": ["sound_presets", "current_sound", "current_sound_path"],
                 "font": ["font_presets", "current_font", "current_font_path"],
-                "visual": ["visual", "launch_use_vulkan"],
                 "gsi": ["gsi_events", "gsi_enabled"],
                 "go_pet": ["go_pet"],
             }
@@ -712,6 +750,15 @@ class ConfigManager:
             for section, keys in keys_by_selection.items():
                 if selected.get(section):
                     keys_to_apply.extend(keys)
+
+            if any(selected[key] for key in VISUAL_SECTIONS):
+                all_visual = all(selected[key] for key in VISUAL_SECTIONS)
+                current_visual = dict(self.config.get('visual', {}))
+                current_visual.update({key: value for key, value in imported_config.get('visual', {}).items()
+                                       if selected.get(visual_section(key), all_visual)})
+                self.config['visual'] = current_visual
+                if all_visual and 'launch_use_vulkan' in imported_config:
+                    self.config['launch_use_vulkan'] = imported_config['launch_use_vulkan']
 
             for key in keys_to_apply:
                 if key in imported_config:

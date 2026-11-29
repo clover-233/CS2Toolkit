@@ -7,6 +7,7 @@ from PySide6.QtGui import QColor
 import winreg
 import sys
 import os
+from ...logic.config_manager import VISUAL_SECTIONS, profile_selections
 
 IMPORT_OPTION_LABELS = {
     "bg": "自定义软件背景",
@@ -14,7 +15,9 @@ IMPORT_OPTION_LABELS = {
     "video": "开屏动画",
     "sound": "启动音效",
     "font": "全局字体",
-    "visual": "游戏内视觉效果 (闪白/击杀/死亡)",
+    "visual_flash": "闪光替换（含透明背景与降音量）",
+    "visual_kill": "击杀图标（含 GIF 与进阶图标）",
+    "visual_death": "死亡效果（含死亡画面与切屏）",
     "gsi": "游戏内实时音效配置",
     "go_pet": "GO桌宠配置与资源",
 }
@@ -157,16 +160,7 @@ class ExportConfigDialog(MessageBoxBase):
         self.viewLayout.addWidget(BodyLabel("请选择要导出的资源 (包括预设及当前正在使用的资源):"))
 
         self.checkboxes = {}
-        options = {
-            "bg": "自定义软件背景",
-            "theme": "应用主题",
-            "video": "开屏动画",
-            "sound": "启动音效",
-            "font": "全局字体",
-            "visual": "游戏内视觉效果 (闪白/击杀/死亡)",
-            "gsi": "游戏内实时音效配置",
-            "go_pet": "GO桌宠配置与资源"
-        }
+        options = IMPORT_OPTION_LABELS
 
         for key, label in options.items():
             cb = CheckBox(label, self)
@@ -201,7 +195,7 @@ class ImportConfirmDialog(MessageBoxBase):
         self.viewLayout.addWidget(BodyLabel("请选择要导入的配置项:"))
         for key, label in IMPORT_OPTION_LABELS.items():
             cb = CheckBox(label, self)
-            is_available = bool(available_sections.get(key))
+            is_available = bool(available_sections.get(key, available_sections.get('visual', False) if key in VISUAL_SECTIONS else False))
             cb.setChecked(is_available)
             cb.setEnabled(is_available)
             cb.stateChanged.connect(self._validate)
@@ -762,7 +756,7 @@ class SettingPage(ScrollArea):
                 self.parent_window.apply_custom_background()
             if selections.get("gsi", True) and hasattr(self.parent_window, 'integrated_sound_page'):
                 self.parent_window.integrated_sound_page.load_events()
-            if selections.get("visual", True) and hasattr(self.parent_window, 'visual_tab'):
+            if any(profile_selections(selections, importing=True)[key] for key in VISUAL_SECTIONS) and hasattr(self.parent_window, 'visual_tab'):
                 self.parent_window.visual_tab.config_manager = self.config_manager
                 self.parent_window.visual_tab._update_ui_from_config()
             if selections.get("go_pet", True) and hasattr(self.parent_window, 'go_pet_tab'):
