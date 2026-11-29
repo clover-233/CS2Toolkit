@@ -218,13 +218,24 @@ CS2Toolkit/
 
 “关于”中的 **检查更新** 可手动触发同一流程。源码运行模式只检查，不覆盖源码。诊断日志中的 `auto_update_*` 事件记录检查、下载和准备结果。
 
-发布者运行 `python build.py` 后，会生成：
+### Release 发布要求
 
-- `CS2Toolkit_v版本_portable.zip`：完整程序包，内含 `update-manifest.json` 文件清单和各文件的 SHA-256。
-- 同名 `.update.json`：版本、ZIP 文件名、ZIP SHA-256 和构建标识。
-- `.zip.sha256`：ZIP SHA-256 文本校验文件。
+1. 在 `app/main_window.py` 设置软件版本号，再运行 `python build.py`。例如版本为 `1.6.0`，Release 标签应为 `v1.6.0`；软件版本、包内清单、更新描述和 Release 标签的版本必须一致。预览版可使用 `1.6.1-alpha.1` 等格式，并将 Release 标记为预发布。
+2. 将同一次构建生成的以下 **三个文件一起上传到 Release 附件**，不要只上传 ZIP：
 
-将这三个文件一起上传到 Release 附件，并设置对应的 `v版本` 标签。GitHub 附件的 `digest` 也可提供包哈希；Gitee 需要校验附件。无发布包哈希或缺少包内清单时不自动安装，仓库源码 ZIP 不作为程序更新包。若包名不同，可使用以 `CS2Toolkit` 开头的 ZIP；预览版可接收预览版或正式版，正式版不自动降级到预览版或较低版本。
+   | 附件（以 1.6.0 为例） | 用途 |
+   | --- | --- |
+   | `CS2Toolkit_v1.6.0_portable.zip` | 完整程序及运行依赖；包内必须保留 `update-manifest.json`，其中包含版本、入口、构建标识和各程序文件的 SHA-256。 |
+   | `CS2Toolkit_v1.6.0_portable.update.json` | 更新描述，记录版本、ZIP 的准确文件名、ZIP SHA-256 和构建标识。 |
+   | `CS2Toolkit_v1.6.0_portable.zip.sha256` | ZIP 的 SHA-256 文本校验文件。 |
+
+3. 保持生成的文件名和内容相互对应。如果 ZIP 名为 `CS2Toolkit_v1.6.0.zip`，另外两个附件应为 `CS2Toolkit_v1.6.0.update.json` 和 `CS2Toolkit_v1.6.0.zip.sha256`；更新描述中的 `archive` 也必须是该 ZIP 的准确文件名。ZIP 文件名需以 `CS2Toolkit` 开头。
+4. 三个附件上传完整、确认可公开下载后，再正式发布 Release。作为同一版本镜像发布到 Gitee、GitHub 和 Fork 时，请上传同一套文件，保持 ZIP SHA-256 一致。
+5. **同版本重新发布也必须重新生成并替换整套附件**。客户端会将同版本 ZIP SHA-256 的变化识别为更新；不要沿用旧的更新描述或校验文件。生成校验信息后不要再手动修改 ZIP 或包内文件。
+
+GitHub 附件的 `digest` 也可提供包哈希，但仍建议完整上传上述三件套，便于 Gitee 和其他线路使用。无发布包哈希或缺少包内清单时不自动安装；GitHub/Gitee 自动生成的源码 ZIP 不能代替程序包。预览版可接收预览版或正式版，正式版不会自动更新到预览版，所有版本均不自动降级。
+
+发布后可在旧版工具的“关于”中点击 **检查更新**，确认预下载提示；完全退出后再启动，核对版本和配置是否保留。首次启用自动更新需要用户先安装包含该功能的版本。
 
 公告地址仍可通过 `release_endpoints.local.json` 中的 `announcement_url` 或 `CS2TOOLKIT_ANNOUNCEMENT_URL` 注入。旧版 `update_url` 不再用于更新检查。
 
