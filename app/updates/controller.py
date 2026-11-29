@@ -191,6 +191,7 @@ class AutoUpdater(QObject):
                     pass
                 receipt = _read_json(self.cache/'installed.json')
             found = False
+            current_match = None
             failures = []
             newest = self.version
             def update_target():
@@ -206,6 +207,10 @@ class AutoUpdater(QObject):
                     raise UpdateCancelled('软件已退出')
                 found = True
                 update_target()
+                if current_match is not None and version_key(release.version) <= version_key(self.version):
+                    self._debug('source_skip', source=release.source, version=release.version,
+                                reason='current_primary_only_probe_newer_fallback')
+                    continue
                 if version_key(release.version) < version_key(newest):
                     self._debug('source_skip', source=release.source, version=release.version,
                                 reason='older_than_failed_target', target_version=newest)
@@ -220,11 +225,10 @@ class AutoUpdater(QObject):
                 known_sha = receipt.get('archive_sha256')
                 if matches and ((known_sha == release.sha256 and receipt.get('build_id') == installed['build_id'])
                                 or (not known_sha and release.build_id == installed['build_id'])):
-                    self._receipt(release, installed)
-                    (self.cache/'pending.json').unlink(missing_ok=True)
-                    self._prune_downloads()
-                    self._publish('current', version=self.version)
-                    return
+                    current_match = (release, installed)
+                    self._debug('source_current', source=release.source, version=release.version,
+                                reason='continue_checking_fallback_for_newer_version')
+                    continue
                 if self._resume_ready(release):
                     return
                 self._publish('downloading', version=release.version, source=release.source)
@@ -244,9 +248,10 @@ class AutoUpdater(QObject):
                     if self._cancel.is_set():
                         raise UpdateCancelled('软件已退出')
                     if (matches and not known_sha and installed['build_id'] == manifest['build_id']):
-                        self._receipt(release, manifest)
-                        self._publish('current', version=self.version)
-                        return
+                        current_match = (release, manifest)
+                        self._debug('source_current', source=release.source, version=release.version,
+                                    reason='continue_checking_fallback_for_newer_version')
+                        continue
                     stage = 'prepare_install'
                     self._mark_ready(root, manifest, release)
                     return
@@ -263,6 +268,13 @@ class AutoUpdater(QObject):
                     if not ready or folder.resolve() not in Path(ready).parents:
                         self._remove_download(folder)
             update_target()
+            if current_match is not None and version_key(newest) == version_key(self.version):
+                release, manifest = current_match
+                self._receipt(release, manifest)
+                (self.cache/'pending.json').unlink(missing_ok=True)
+                self._prune_downloads()
+                self._publish('current', version=self.version, sources=list(client.errors))
+                return
             pending = _read_json(self.cache/'pending.json') if self.context else {}
             try:
                 pending_is_current = version_key(pending.get('version')) >= version_key(newest)
