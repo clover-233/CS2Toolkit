@@ -47,9 +47,11 @@ class ReplacementBackup:
         instance.operation = str(payload.get("operation", manifest.parent.name))
         instance.manifest_path = str(manifest)
         instance._entries = {
-            str(entry["path"]): dict(entry)
+            os.path.normcase(str(entry["path"])): dict(entry)
             for entry in payload.get("files", [])
         }
+        if len(instance._entries) != len(payload.get("files", [])):
+            raise ValueError("duplicate replacement backup target")
         instance._committed = True
         return instance
 
@@ -114,7 +116,7 @@ class ReplacementBackup:
         """Record the original state of *path* exactly once."""
 
         absolute = self._absolute(path)
-        key = str(absolute)
+        key = os.path.normcase(str(absolute))
         if key in self._entries:
             return
 
@@ -158,7 +160,7 @@ class ReplacementBackup:
         """Record a generated path when its absence was not snapshotted first."""
 
         absolute = self._absolute(path)
-        key = str(absolute)
+        key = os.path.normcase(str(absolute))
         if key not in self._entries:
             # Treat this as a convenience for callers that create a file only
             # after registering it.  If a file already exists (for example a

@@ -1,5 +1,8 @@
 import os
 import shutil
+import re
+from pathlib import Path
+from .resource_originals import ResourceOriginals
 
 class SoundReplacer:
     def __init__(self, steam_path, logger=None):
@@ -20,42 +23,46 @@ class SoundReplacer:
             file_name_with_ext = os.path.basename(sound_file_path)
             file_name_no_ext = os.path.splitext(file_name_with_ext)[0]
 
-            # 创建 customsounds 文件夹
-            custom_sounds_dir = os.path.join(self.steam_path, "game", "csgo", "sounds", "customsounds")
-            os.makedirs(custom_sounds_dir, exist_ok=True)
-            self._log(f"已确认文件夹存在：{custom_sounds_dir}")
+            originals = ResourceOriginals(self.steam_path, 'sound')
+            paths = [Path(self.steam_path) / 'game/csgo/cfg' / name for name in ('op.cfg', 'autoexec.cfg')]
+            paths.append(Path(self.steam_path) / 'game/csgo/sounds/customsounds' / file_name_with_ext)
+            with originals.replacing(paths):
+                # 创建 customsounds 文件夹
+                custom_sounds_dir = os.path.join(self.steam_path, "game", "csgo", "sounds", "customsounds")
+                os.makedirs(custom_sounds_dir, exist_ok=True)
+                self._log(f"已确认文件夹存在：{custom_sounds_dir}")
 
-            # 复制文件
-            destination_path = os.path.join(custom_sounds_dir, file_name_with_ext)
-            shutil.copy2(sound_file_path, destination_path)
-            self._log(f"已将文件 '{file_name_with_ext}' 复制到 '{destination_path}'")
+                # 复制文件
+                destination_path = os.path.join(custom_sounds_dir, file_name_with_ext)
+                shutil.copy2(sound_file_path, destination_path)
+                self._log(f"已将文件 '{file_name_with_ext}' 复制到 '{destination_path}'")
 
-            # 创建 op.cfg
-            cfg_dir = os.path.join(self.steam_path, "game", "csgo", "cfg")
-            os.makedirs(cfg_dir, exist_ok=True)
-            op_cfg_path = os.path.join(cfg_dir, "op.cfg")
-            # Source 2 (CS2) 需要带 sounds 前缀，且通常建议带上 .vsnd_c 后缀
-            cfg_content = f"sleep 3\nstopsound\nplay sounds/customsounds/{file_name_with_ext}"
-            with open(op_cfg_path, "w", encoding='utf-8') as f:
-                f.write(cfg_content)
-            self._log(f"已创建并写入 op.cfg 文件：{op_cfg_path}")
+                # 创建 op.cfg
+                cfg_dir = os.path.join(self.steam_path, "game", "csgo", "cfg")
+                os.makedirs(cfg_dir, exist_ok=True)
+                op_cfg_path = os.path.join(cfg_dir, "op.cfg")
+                # Source 2 (CS2) 需要带 sounds 前缀，且通常建议带上 .vsnd_c 后缀
+                cfg_content = f"sleep 3\nstopsound\nplay sounds/customsounds/{file_name_with_ext}"
+                with open(op_cfg_path, "w", encoding='utf-8') as f:
+                    f.write(cfg_content)
+                self._log(f"已创建并写入 op.cfg 文件：{op_cfg_path}")
 
-            # 修改 autoexec.cfg
-            autoexec_path = os.path.join(cfg_dir, "autoexec.cfg")
-            exec_line = "exec op"
+                # 修改 autoexec.cfg
+                autoexec_path = os.path.join(cfg_dir, "autoexec.cfg")
+                exec_line = "exec op"
             
-            lines = []
-            if os.path.exists(autoexec_path):
-                with open(autoexec_path, "r", encoding='utf-8') as f:
-                    lines = f.readlines()
+                lines = []
+                if os.path.exists(autoexec_path):
+                    with open(autoexec_path, "r", encoding='utf-8') as f:
+                        lines = f.readlines()
             
-            lines = [line for line in lines if "exec_async op" not in line.strip() and "exec op" not in line.strip()]
-            lines.insert(0, exec_line + "\n")
+                lines = [line for line in lines if not re.fullmatch(r'\s*exec(?:_async)?\s+"?op(?:\.cfg)?"?\s*;?\s*(?://.*)?', line.strip(), re.I)]
+                lines.insert(0, exec_line + "\n")
 
-            with open(autoexec_path, "w", encoding='utf-8') as f:
-                f.writelines(lines)
+                with open(autoexec_path, "w", encoding='utf-8') as f:
+                    f.writelines(lines)
 
-            self._log(f"已成功将 '{exec_line}' 插入到 '{autoexec_path}' 的第一行。")
+                self._log(f"已成功将 '{exec_line}' 插入到 '{autoexec_path}' 的第一行。")
             return {"success": True, "sound_name": file_name_no_ext}
 
         except Exception as e:
@@ -63,45 +70,6 @@ class SoundReplacer:
             return {"success": False, "error": str(e)}
 
     def restore_sound(self):
-        # 还原启动音效到默认状态
         if not self.steam_path:
             return {"success": False, "error": "Steam 路径未提供。"}
-        
-        try:
-            cfg_dir = os.path.join(self.steam_path, "game", "csgo", "cfg")
-            
-            # 删除 op.cfg 文件
-            op_cfg_path = os.path.join(cfg_dir, "op.cfg")
-            if os.path.exists(op_cfg_path):
-                os.remove(op_cfg_path)
-                self._log(f"已删除 op.cfg 文件：{op_cfg_path}")
-            else:
-                self._log("op.cfg 文件不存在，无需删除")
-
-            # 从 autoexec.cfg 中移除 exec_async op 和 exec op 命令
-            autoexec_path = os.path.join(cfg_dir, "autoexec.cfg")
-            if os.path.exists(autoexec_path):
-                with open(autoexec_path, "r", encoding='utf-8') as f:
-                    lines = f.readlines()
-                
-                # 移除包含 exec_async op 或 exec op 的行
-                original_count = len(lines)
-                lines = [line for line in lines if "exec_async op" not in line.strip() and "exec op" not in line.strip()]
-                removed_count = original_count - len(lines)
-                
-                with open(autoexec_path, "w", encoding='utf-8') as f:
-                    f.writelines(lines)
-                
-                if removed_count > 0:
-                    self._log(f"已从 autoexec.cfg 中移除 {removed_count} 行执行命令")
-                else:
-                    self._log("autoexec.cfg 中未找到执行命令")
-            else:
-                self._log("autoexec.cfg 文件不存在")
-
-            self._log("启动音效已成功还原到默认状态")
-            return {"success": True, "message": "启动音效已还原到默认状态"}
-
-        except Exception as e:
-            self._log(f"还原音效时发生错误：{e}")
-            return {"success": False, "error": str(e)}
+        return ResourceOriginals(self.steam_path, 'sound').restore()

@@ -406,7 +406,7 @@ class SettingPage(ScrollArea):
         self.resetCard = SettingCard(
             FIF.DELETE,
             "重置所有设置",
-            "将软件设置恢复为默认，并尝试清除已替换的开屏动画、音效、字体及自定义资源",
+            "将软件设置恢复为默认，并从备份还原开屏动画、音效和字体；没有备份时保留现有文件",
             self.dangerGroup
         )
         self.reset_btn = PrimaryPushButton("恢复默认", self.resetCard)
@@ -590,34 +590,17 @@ class SettingPage(ScrollArea):
         dialog.titleLabel = SubtitleLabel("确认重置所有设置？", dialog)
         dialog.viewLayout.addWidget(dialog.titleLabel)
 
-        warning = BodyLabel("此操作将清除您在软件内保存的所有预设、事件、自定义图片，并尝试移除游戏中已替换的视频、音效和字体。此操作不可逆！\n\n注意：如果遇到游戏资源问题，请通过 Steam 验证游戏完整性。")
+        warning = BodyLabel("此操作将清除软件内保存的预设、事件和自定义图片，并从备份还原替换前的视频、音效和字体。\n\n原文件备份保存在 CS2 安装目录的 .cs2toolkit-resource-backups 中，不随软件重置删除。旧版未备份的资源不会直接删除；恢复失败时会显示原因并保留软件设置。")
         warning.setWordWrap(True)
         dialog.viewLayout.addWidget(warning)
         dialog.widget.setMinimumWidth(380)
 
         if dialog.exec():
-            # 1. 恢复游戏资源
-            steam_path = self.parent_window.steam_path
-            if steam_path and os.path.exists(steam_path):
-                from ...logic.steam_utils import SteamUtils
-                steam_lib = SteamUtils.extract_steam_library_from_cs2_path(steam_path)
-
-                # 恢复音效
-                from ...logic.sound_replacer import SoundReplacer
-                SoundReplacer(steam_path).restore_sound()
-
-                if steam_lib:
-                    # 恢复字体
-                    from ...logic.font_replacer import FontReplacer
-                    replacer = FontReplacer(steam_lib)
-                    if hasattr(replacer, 'restore_font'):
-                        replacer.restore_font()
-
-                    # 恢复视频
-                    from ...logic.video_replacer import VideoReplacer
-                    v_replacer = VideoReplacer(steam_lib)
-                    if hasattr(v_replacer, 'restore_video'):
-                        v_replacer.restore_video()
+            from ...logic.resource_originals import restore_game_resources
+            errors = restore_game_resources(self.parent_window.steam_path, self.config_manager)
+            if errors:
+                self.parent_window.show_error("重置未完成", "部分游戏资源未能还原，已保留软件设置。\n\n" + "\n".join(errors))
+                return
 
             # 2. 恢复软件配置
             self.config_manager.reset_all()
