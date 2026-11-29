@@ -39,7 +39,7 @@ class GsiSignalEmitter(QObject):
 class CS2Tool(FluentWindow):
     def __init__(self):
         super().__init__()
-        self.version = "1.6.1"
+        self.version = "1.6.3"
         self._last_received_flash = None
         self.repo_url = "https://github.com/clover-233/CS2Toolkit"
         self.is_dark_mode = False
@@ -914,6 +914,9 @@ class CS2Tool(FluentWindow):
             result = replacer.restore_sound()
 
             if result["success"]:
+                self.config_manager.set("current_sound", "")
+                self.config_manager.set("current_sound_path", "")
+                self.update_home_status()
                 self.update_recent_activity("还原默认启动音效")
                 self.show_success("还原成功", result["message"])
             else:

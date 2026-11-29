@@ -4,6 +4,8 @@
 import os
 import shutil
 from .steam_utils import SteamUtils
+from .resource_originals import ResourceOriginals
+from pathlib import Path
 
 
 class VideoReplacer:
@@ -75,12 +77,14 @@ class VideoReplacer:
                 progress_callback("开始替换视频文件...")
             
             
-            for i, filename in enumerate(filenames):
-                if progress_callback:
-                    progress_callback(f"正在替换 {filename}... ({i+1}/{len(filenames)})")
+            originals = ResourceOriginals(Path(target_dir).parents[3], 'video')
+            with originals.replacing([Path(target_dir) / name for name in filenames]):
+                for i, filename in enumerate(filenames):
+                    if progress_callback:
+                        progress_callback(f"正在替换 {filename}... ({i+1}/{len(filenames)})")
                 
-                dest = os.path.join(target_dir, filename)
-                shutil.copy2(video_path, dest)
+                    dest = os.path.join(target_dir, filename)
+                    shutil.copy2(video_path, dest)
             
             if progress_callback:
                 progress_callback("视频替换完成！")
@@ -100,18 +104,10 @@ class VideoReplacer:
             }
             
     def restore_video(self):
-        try:
-            target_dir = self.get_target_directory()
-            if not target_dir:
-                return {"success": False, "error": "无法获取视频目录"}
-            filenames = self.get_target_filenames("both")
-            for filename in filenames:
-                dest = os.path.join(target_dir, filename)
-                if os.path.exists(dest):
-                    os.remove(dest)
-            return {"success": True}
-        except Exception as e:
-            return {"success": False, "error": str(e)}
+        target_dir = self.get_target_directory()
+        if not target_dir:
+            return {"success": False, "error": "无法获取视频目录"}
+        return ResourceOriginals(Path(target_dir).parents[3], 'video').restore()
 
     def get_version_display_name(self, version_type):
         # 获取版本类型的显示名称

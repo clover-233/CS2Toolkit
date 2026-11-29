@@ -7,6 +7,7 @@ from PySide6.QtGui import QColor
 import winreg
 import sys
 import os
+from ...logic.config_manager import VISUAL_SECTIONS, profile_selections
 
 IMPORT_OPTION_LABELS = {
     "bg": "自定义软件背景",
@@ -14,7 +15,9 @@ IMPORT_OPTION_LABELS = {
     "video": "开屏动画",
     "sound": "启动音效",
     "font": "全局字体",
-    "visual": "游戏内视觉效果 (闪白/击杀/死亡)",
+    "visual_flash": "闪光替换（含透明背景与降音量）",
+    "visual_kill": "击杀图标（含 GIF 与进阶图标）",
+    "visual_death": "死亡效果（含死亡画面与切屏）",
     "gsi": "游戏内实时音效配置",
     "go_pet": "GO桌宠配置与资源",
 }
@@ -157,16 +160,7 @@ class ExportConfigDialog(MessageBoxBase):
         self.viewLayout.addWidget(BodyLabel("请选择要导出的资源 (包括预设及当前正在使用的资源):"))
 
         self.checkboxes = {}
-        options = {
-            "bg": "自定义软件背景",
-            "theme": "应用主题",
-            "video": "开屏动画",
-            "sound": "启动音效",
-            "font": "全局字体",
-            "visual": "游戏内视觉效果 (闪白/击杀/死亡)",
-            "gsi": "游戏内实时音效配置",
-            "go_pet": "GO桌宠配置与资源"
-        }
+        options = IMPORT_OPTION_LABELS
 
         for key, label in options.items():
             cb = CheckBox(label, self)
@@ -201,7 +195,7 @@ class ImportConfirmDialog(MessageBoxBase):
         self.viewLayout.addWidget(BodyLabel("请选择要导入的配置项:"))
         for key, label in IMPORT_OPTION_LABELS.items():
             cb = CheckBox(label, self)
-            is_available = bool(available_sections.get(key))
+            is_available = bool(available_sections.get(key, available_sections.get('visual', False) if key in VISUAL_SECTIONS else False))
             cb.setChecked(is_available)
             cb.setEnabled(is_available)
             cb.stateChanged.connect(self._validate)
@@ -406,7 +400,7 @@ class SettingPage(ScrollArea):
         self.resetCard = SettingCard(
             FIF.DELETE,
             "重置所有设置",
-            "将软件设置恢复为默认，并尝试清除已替换的开屏动画、音效、字体及自定义资源",
+            "将软件设置恢复为默认，并从备份还原开屏动画、音效和字体；没有备份时保留现有文件",
             self.dangerGroup
         )
         self.reset_btn = PrimaryPushButton("恢复默认", self.resetCard)
@@ -590,34 +584,17 @@ class SettingPage(ScrollArea):
         dialog.titleLabel = SubtitleLabel("确认重置所有设置？", dialog)
         dialog.viewLayout.addWidget(dialog.titleLabel)
 
-        warning = BodyLabel("此操作将清除您在软件内保存的所有预设、事件、自定义图片，并尝试移除游戏中已替换的视频、音效和字体。此操作不可逆！\n\n注意：如果遇到游戏资源问题，请通过 Steam 验证游戏完整性。")
+        warning = BodyLabel("此操作将清除软件内保存的预设、事件和自定义图片，并从备份还原替换前的视频、音效和字体。\n\n原文件备份保存在 CS2 安装目录的 .cs2toolkit-resource-backups 中，不随软件重置删除。旧版未备份的资源不会直接删除；恢复失败时会显示原因并保留软件设置。")
         warning.setWordWrap(True)
         dialog.viewLayout.addWidget(warning)
         dialog.widget.setMinimumWidth(380)
 
         if dialog.exec():
-            # 1. 恢复游戏资源
-            steam_path = self.parent_window.steam_path
-            if steam_path and os.path.exists(steam_path):
-                from ...logic.steam_utils import SteamUtils
-                steam_lib = SteamUtils.extract_steam_library_from_cs2_path(steam_path)
-
-                # 恢复音效
-                from ...logic.sound_replacer import SoundReplacer
-                SoundReplacer(steam_path).restore_sound()
-
-                if steam_lib:
-                    # 恢复字体
-                    from ...logic.font_replacer import FontReplacer
-                    replacer = FontReplacer(steam_lib)
-                    if hasattr(replacer, 'restore_font'):
-                        replacer.restore_font()
-
-                    # 恢复视频
-                    from ...logic.video_replacer import VideoReplacer
-                    v_replacer = VideoReplacer(steam_lib)
-                    if hasattr(v_replacer, 'restore_video'):
-                        v_replacer.restore_video()
+            from ...logic.resource_originals import restore_game_resources
+            errors = restore_game_resources(self.parent_window.steam_path, self.config_manager)
+            if errors:
+                self.parent_window.show_error("重置未完成", "部分游戏资源未能还原，已保留软件设置。\n\n" + "\n".join(errors))
+                return
 
             # 2. 恢复软件配置
             self.config_manager.reset_all()
@@ -779,7 +756,7 @@ class SettingPage(ScrollArea):
                 self.parent_window.apply_custom_background()
             if selections.get("gsi", True) and hasattr(self.parent_window, 'integrated_sound_page'):
                 self.parent_window.integrated_sound_page.load_events()
-            if selections.get("visual", True) and hasattr(self.parent_window, 'visual_tab'):
+            if any(profile_selections(selections, importing=True)[key] for key in VISUAL_SECTIONS) and hasattr(self.parent_window, 'visual_tab'):
                 self.parent_window.visual_tab.config_manager = self.config_manager
                 self.parent_window.visual_tab._update_ui_from_config()
             if selections.get("go_pet", True) and hasattr(self.parent_window, 'go_pet_tab'):
