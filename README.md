@@ -206,26 +206,27 @@ CS2Toolkit/
 
 发布前请参考 [OPEN_SOURCE_RELEASE_CHECKLIST.zh-CN.md](./OPEN_SOURCE_RELEASE_CHECKLIST.zh-CN.md) 逐项检查。
 
-## 私有更新源注入
+## 自动更新与发布
 
-仓库默认不写入正式的公告源和版本检测地址。
+每次启动工具后在后台检查 Release，线路顺序为：
 
-- `app/release_endpoints.py` 中保留的是公开仓库可提交的占位符
-- 本地正式打包时，可通过私有配置文件或环境变量注入真实地址
-- 打包完成后，`build.py` 会自动将源码恢复为占位符，避免误提交真实链接
+1. [原作者 Gitee](https://gitee.com/clover23333/CS2-ToolKit/releases)
+2. [原作者 GitHub](https://github.com/clover-233/CS2Toolkit/releases)
+3. [wdsj-cmd GitHub Fork](https://github.com/wdsj-cmd/CS2Toolkit/releases)
 
-推荐方式：
+主线路不可用、没有适用包、下载失败或校验不通过时自动尝试下一条。新版以及同版本重新发布、压缩包 SHA-256 改变的更新都会后台预下载，并通过系统通知提示。校验完成后在工具**完全退出**时安装；最小化到托盘不会安装，不会强制退出游戏或自动重启工具。未下载完整时保留当前版本，下次启动重新检查；已验证的暂存更新可继续使用。安装只替换程序清单内的文件，保留入口文件名、配置、音乐包和素材，失败时回滚。
 
-1. 复制 `release_endpoints.local.example.json`
-2. 重命名为 `release_endpoints.local.json`
-3. 按你的实际地址填写：
+“关于”中的 **检查更新** 可手动触发同一流程。源码运行模式只检查，不覆盖源码。诊断日志中的 `auto_update_*` 事件记录检查、下载和准备结果。
 
-```json
-{
-  "update_url": "example.com/version.json",
-  "announcement_url": "example.com/announcement.json"
-}
-```
+发布者运行 `python build.py` 后，会生成：
+
+- `CS2Toolkit_v版本_portable.zip`：完整程序包，内含 `update-manifest.json` 文件清单和各文件的 SHA-256。
+- 同名 `.update.json`：版本、ZIP 文件名、ZIP SHA-256 和构建标识。
+- `.zip.sha256`：ZIP SHA-256 文本校验文件。
+
+将这三个文件一起上传到 Release 附件，并设置对应的 `v版本` 标签。GitHub 附件的 `digest` 也可提供包哈希；Gitee 需要校验附件。无发布包哈希或缺少包内清单时不自动安装，仓库源码 ZIP 不作为程序更新包。若包名不同，可使用以 `CS2Toolkit` 开头的 ZIP；预览版可接收预览版或正式版，正式版不自动降级到预览版或较低版本。
+
+公告地址仍可通过 `release_endpoints.local.json` 中的 `announcement_url` 或 `CS2TOOLKIT_ANNOUNCEMENT_URL` 注入。旧版 `update_url` 不再用于更新检查。
 
 ## 已知边界
 
