@@ -71,6 +71,7 @@ class CS2Tool(FluentWindow):
         self.music_box = MusicBoxController(self.config_manager, self)
         self.music_box.mvp_banner_requested.connect(self.visual_handler.overlay.show_mvp_banner)
         self.music_box.mvp_banner_hidden.connect(self.visual_handler.overlay.hide_mvp_banner)
+        self.music_box.mvp_banner_prepare_requested.connect(self.visual_handler.overlay.prepare_mvp_banner)
         self.music_box.diagnostic.connect(lambda event, details: record(event, **details))
         record('toolkit_started', version=self.version)
         QApplication.instance().aboutToQuit.connect(self.music_box.cleanup)

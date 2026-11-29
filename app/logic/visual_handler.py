@@ -81,6 +81,9 @@ class OverlayWindow(QWidget):
         # 不隐藏 flash_label，只通过透明度控制
 
         self.mvp_banner = MvpBanner(self)
+        self._mvp_preparation = None
+        self._mvp_preparation_geometry = None
+        self.mvp_banner._prewarm_cache.prepared.connect(self._mvp_prepared)
         self._mvp_banner_layout = normalize_mvp_banner_layout()
         self.mvp_banner.hide()
         self.mvp_banner.playback_finished.connect(self._sync_media_visibility)
@@ -229,6 +232,7 @@ class OverlayWindow(QWidget):
 
     def closeEvent(self, event):
         self.hide_mvp_banner()
+        self.mvp_banner.close()
         self.kill_icon_timer.stop()
         self.kill_icon_label.clear_media()
         self.kill_media_player.stop()
@@ -261,6 +265,37 @@ class OverlayWindow(QWidget):
         self.kill_video_widget.setGeometry(icon_x, icon_y, icon_w, icon_h)
 
         self._layout_mvp_banner()
+        self._prepare_mvp_for_geometry()
+
+    def prepare_mvp_banner(self, steamid, content, layout):
+        if not steamid:
+            self._mvp_preparation = self._mvp_preparation_geometry = None
+            self.mvp_banner.cancel_prewarm()
+            return
+        previous_owner = self._mvp_preparation[0] if self._mvp_preparation else ''
+        if previous_owner and previous_owner != steamid:
+            self.hide_mvp_banner()
+        self._mvp_preparation = (steamid, dict(content), normalize_mvp_banner_layout(layout))
+        self._mvp_preparation_geometry = None
+        self._prepare_mvp_for_geometry()
+
+    def _prepare_mvp_for_geometry(self):
+        if self._mvp_preparation is None:
+            return
+        key = (self.width(), self.height(), self.devicePixelRatioF())
+        if key == self._mvp_preparation_geometry:
+            return
+        self._mvp_preparation_geometry = key
+        steamid, content, layout = self._mvp_preparation
+        rect = mvp_banner_rect(self.rect(), layout)
+        scale = min(rect.width() / MvpBanner.WIDTH, rect.height() / MvpBanner.HEIGHT)
+        self.mvp_banner.prewarm(steamid, content, scale * self.devicePixelRatioF())
+
+    def _mvp_prepared(self):
+        prepared = self.mvp_banner._prewarm_cache._ready
+        if prepared is not None:
+            record('mvp_banner_prewarmed', render_ms=round(prepared.render_ms, 2),
+                   cache_bytes=prepared.byte_size)
 
     def _layout_mvp_banner(self):
         self.mvp_banner.setGeometry(mvp_banner_rect(self.rect(), self._mvp_banner_layout))
