@@ -11,9 +11,12 @@ import uuid
 import zipfile
 
 from .music_box_events import SLOTS, SLOT_MAP
+from .mvp_banner_settings import MVP_COVER_EXTENSIONS, portable_mvp_banner_settings
 
 AUDIO_EXTENSIONS = {'.mp3', '.wav', '.flac', '.ogg', '.m4a', '.aac', '.wma', '.opus'}
 MAX_ARCHIVE_BYTES = 512 * 1024 * 1024
+MAX_ARCHIVE_ENTRIES = 512
+MAX_MANIFEST_BYTES = 1024 * 1024
 
 
 def validate_event_options(options, clip_count):
@@ -71,6 +74,32 @@ def safe_relative(name):
     return path
 
 
+def resolve_music_cover(folder, relative):
+    folder = folder.resolve()
+    path = (folder / str(safe_relative(relative))).resolve()
+    if not path.is_relative_to(folder) or path.suffix.lower() not in MVP_COVER_EXTENSIONS:
+        raise ValueError('音乐封面路径或类型无效')
+    return path
+
+
+def read_mvp_banner(value, folder):
+    if not isinstance(value, dict):
+        raise ValueError('MVP 横条配置无效')
+    banner = portable_mvp_banner_settings(value)
+    if banner['music_cover']:
+        cover = resolve_music_cover(folder, banner['music_cover'])
+        banner['music_cover'] = cover.relative_to(folder.resolve()).as_posix()
+    return banner
+
+
+def file_sha256(path):
+    digest = hashlib.sha256()
+    with path.open('rb') as stream:
+        for block in iter(lambda: stream.read(1024 * 1024), b''):
+            digest.update(block)
+    return digest.hexdigest()
+
+
 class MusicKitLibrary:
     def __init__(self, work_dir):
         self.root = Path(work_dir) / 'music_kits'
@@ -107,6 +136,8 @@ class MusicKitLibrary:
             raise ValueError('音乐盒配置无效')
         result = {'id': kit_id, 'name': str(data.get('name') or '未命名音乐盒')[:100],
                   'format': 'cs2toolkit.music_kit', 'version': 1, 'tracks': {}, 'event_options': {}}
+        if 'mvp_banner' in data:
+            result['mvp_banner'] = read_mvp_banner(data['mvp_banner'], self.directory(kit_id))
         options = data.get('event_options', {})
         if not isinstance(options, dict):
             raise ValueError('事件播放设置格式不正确')
@@ -165,11 +196,7 @@ class MusicKitLibrary:
             if original.resolve().is_relative_to(self.directory(kit_id).resolve()):
                 destination = original
             else:
-                digest = hashlib.sha256()
-                with original.open('rb') as stream:
-                    for block in iter(lambda: stream.read(1024 * 1024), b''):
-                        digest.update(block)
-                destination = folder / (digest.hexdigest()[:16] + original.suffix.lower())
+                destination = folder / (file_sha256(original)[:16] + original.suffix.lower())
                 if not destination.exists():
                     shutil.copy2(original, destination)
             clip['path'] = destination.relative_to(self.directory(kit_id)).as_posix()
@@ -184,24 +211,68 @@ class MusicKitLibrary:
         if folder.exists():
             shutil.rmtree(folder)
 
-    def export(self, kit_id, output):
+    def assign_mvp_banner(self, kit_id, settings):
         kit = self.load(kit_id)
-        files = {self.resolve(kit, clip) for clips in kit['tracks'].values() for clip in clips}
-        if any(not path.is_file() for path in files):
+        folder = self.directory(kit_id).resolve()
+        banner = portable_mvp_banner_settings(settings)
+        if banner['music_cover']:
+            cover = Path(banner['music_cover']).resolve()
+            if not cover.is_file() or cover.suffix.lower() not in MVP_COVER_EXTENSIONS:
+                raise ValueError('音乐封面文件不存在或类型不支持')
+            if cover.stat().st_size > MAX_ARCHIVE_BYTES:
+                raise ValueError('音乐封面不能超过 512 MiB')
+            if not cover.is_relative_to(folder):
+                relative = f'artwork/{file_sha256(cover)}{cover.suffix.lower()}'
+                target = resolve_music_cover(folder, relative)
+                if not target.exists():
+                    target.parent.mkdir(exist_ok=True)
+                    temporary = target.with_name(target.name + '.tmp')
+                    try:
+                        shutil.copy2(cover, temporary)
+                        temporary.replace(target)
+                    finally:
+                        temporary.unlink(missing_ok=True)
+                cover = target
+            banner['music_cover'] = cover.relative_to(folder).as_posix()
+        kit['mvp_banner'] = banner
+        self._save(kit)
+        return kit
+
+    def export(self, kit_id, output, mvp_banner=None):
+        kit = self.load(kit_id)
+        folder = self.directory(kit_id).resolve()
+        audio = {self.resolve(kit, clip) for clips in kit['tracks'].values() for clip in clips}
+        if any(not path.is_file() for path in audio):
             raise ValueError('部分切片文件已丢失，请重新选择后导出')
-        if sum(path.stat().st_size for path in files) > MAX_ARCHIVE_BYTES:
-            raise ValueError('音乐包总大小不能超过 512 MiB')
+        files = {path.relative_to(folder).as_posix(): path for path in audio}
         public = copy.deepcopy(kit)
         public.pop('id', None)
+        banner = public.get('mvp_banner')
+        if banner is None and mvp_banner is not None:
+            banner = public['mvp_banner'] = portable_mvp_banner_settings(mvp_banner)
+        if banner and banner['music_cover']:
+            if 'mvp_banner' in kit:
+                cover = resolve_music_cover(folder, banner['music_cover'])
+            else:
+                cover = Path(banner['music_cover'])
+                banner['music_cover'] = f'artwork/mvp-cover{cover.suffix.lower()}'
+            if not cover.is_file() or cover.suffix.lower() not in MVP_COVER_EXTENSIONS:
+                raise ValueError('音乐封面文件不存在或类型不支持，请重新选择后导出')
+            files[banner['music_cover']] = cover
+        manifest = json.dumps(public, ensure_ascii=False, indent=2).encode('utf-8')
+        if len(manifest) > MAX_MANIFEST_BYTES or len(files) + 1 > MAX_ARCHIVE_ENTRIES:
+            raise ValueError('音乐包文件过多或清单过大')
+        if len(manifest) + sum(path.stat().st_size for path in files.values()) > MAX_ARCHIVE_BYTES:
+            raise ValueError('音乐包总大小不能超过 512 MiB')
         output = Path(output)
-        if output.resolve().is_relative_to(self.directory(kit_id).resolve()):
+        if output.resolve().is_relative_to(folder):
             raise ValueError('请将音乐包导出到音乐盒目录之外')
         temporary = output.with_name(output.name + '.tmp')
         try:
             with zipfile.ZipFile(temporary, 'w', zipfile.ZIP_DEFLATED, compresslevel=1) as archive:
-                archive.writestr('kit.json', json.dumps(public, ensure_ascii=False, indent=2))
-                for path in sorted(files):
-                    archive.write(path, path.relative_to(self.directory(kit_id)).as_posix())
+                archive.writestr('kit.json', manifest)
+                for relative, path in sorted(files.items()):
+                    archive.write(path, relative)
             temporary.replace(output)
         finally:
             temporary.unlink(missing_ok=True)
@@ -212,7 +283,7 @@ class MusicKitLibrary:
             stage = Path(temporary)
             with zipfile.ZipFile(filename) as archive:
                 entries = archive.infolist()
-                if len(entries) > 512 or sum(i.file_size for i in entries) > MAX_ARCHIVE_BYTES:
+                if len(entries) > MAX_ARCHIVE_ENTRIES or sum(i.file_size for i in entries) > MAX_ARCHIVE_BYTES:
                     raise ValueError('音乐包文件过多或解压后超过 512 MiB')
                 names = set()
                 for info in entries:
@@ -228,7 +299,7 @@ class MusicKitLibrary:
                         with archive.open(info) as src, path.open('wb') as dst:
                             shutil.copyfileobj(src, dst)
             manifests = [path for path in stage.rglob('kit.json') if path.is_file()]
-            if len(manifests) != 1 or manifests[0].stat().st_size > 1024 * 1024:
+            if len(manifests) != 1 or manifests[0].stat().st_size > MAX_MANIFEST_BYTES:
                 raise ValueError('音乐包需要一个有效的 kit.json 清单')
             manifest = manifests[0]
             data = json.loads(manifest.read_text(encoding='utf-8-sig'))
@@ -237,6 +308,15 @@ class MusicKitLibrary:
             name = str(data.get('name') or data.get('Name') or Path(filename).stem)[:100]
             kit = {'id': kit_id, 'name': name, 'format': 'cs2toolkit.music_kit', 'version': 1,
                    'tracks': {}, 'event_options': {}}
+            used = set()
+            if isinstance(data.get('tracks'), dict) and 'mvp_banner' in data:
+                banner = kit['mvp_banner'] = read_mvp_banner(data['mvp_banner'], manifest.parent)
+                if banner['music_cover']:
+                    cover = manifest.parent / banner['music_cover']
+                    if not cover.is_file():
+                        raise ValueError('音乐包缺少引用的音乐封面')
+                    banner['music_cover'] = cover.relative_to(stage).as_posix()
+                    used.add(banner['music_cover'])
             options = data.get('event_options', {})
             if not isinstance(options, dict):
                 raise ValueError('事件播放设置格式不正确')
@@ -262,11 +342,11 @@ class MusicKitLibrary:
                         raise ValueError('音乐包缺少引用的音频文件')
                     clip['path'] = path.relative_to(stage).as_posix()
                     kit['tracks'][slot.key].append(clip)
+                    used.add(clip['path'])
             # Commit a validated package without retaining unrelated archive files.
             destination = self.directory(kit_id)
             destination.mkdir()
             try:
-                used = {clip['path'] for clips in kit['tracks'].values() for clip in clips}
                 for relative in used:
                     target = destination / relative
                     target.parent.mkdir(parents=True, exist_ok=True)

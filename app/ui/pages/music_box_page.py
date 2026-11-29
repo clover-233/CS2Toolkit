@@ -1,11 +1,12 @@
 """Local music-kit editor and preview, sharing the application's GSI service."""
 from pathlib import Path
 
-from PySide6.QtCore import QObject, QRunnable, QThreadPool, Qt, Signal, Slot
-from PySide6.QtWidgets import QFileDialog, QFormLayout, QHBoxLayout, QVBoxLayout, QWidget
+from PySide6.QtCore import QObject, QRunnable, QSignalBlocker, QThreadPool, Qt, Signal, Slot
+from PySide6.QtGui import QFont
+from PySide6.QtWidgets import QFileDialog, QFontComboBox, QFormLayout, QHBoxLayout, QVBoxLayout, QWidget
 from qfluentwidgets import (
     Action, BodyLabel, CaptionLabel, ComboBox, DoubleSpinBox, DropDownPushButton,
-    FluentIcon as FIF, InfoBar, ListWidget, MessageBox, MessageBoxBase,
+    FluentIcon as FIF, InfoBar, LineEdit, ListWidget, MessageBox, MessageBoxBase,
     PrimaryPushButton, PushButton, RoundMenu, ScrollArea, SimpleCardWidget,
     Slider, SpinBox, SubtitleLabel, SwitchButton, TitleLabel,
 )
@@ -13,6 +14,8 @@ from qfluentwidgets import (
 from app.logic.music_box_events import SLOTS, SLOT_MAP, FINISH_BEFORE_SWITCH_EVENTS, BOMB_WARNING_EVENTS
 from app.logic.music_box_library import AUDIO_EXTENSIONS, event_options, validate_clip
 from app.ui.fluent_dialogs import TextInputDialog
+from app.ui.mvp_banner import MvpBanner
+from app.ui.mvp_banner_placement import MvpBannerPlacementDialog
 
 
 class JobSignals(QObject):
@@ -215,6 +218,177 @@ class ClipDialog(MessageBoxBase):
             self.controller.preview(self.event, self.clips[self.current])
 
 
+class MvpBannerDialog(MessageBoxBase):
+    def __init__(self, controller, parent):
+        super().__init__(parent)
+        self.controller = controller
+        settings = controller.current_mvp_banner()
+        self.avatar_path = settings['avatar']
+        self.cover_path = settings['music_cover']
+        self.font_family = settings['font_family']
+        self.banner_layout = settings['layout'].copy()
+        self.widget.setMinimumWidth(535)
+        self.yesButton.setText('保存')
+        self.cancelButton.setText('取消')
+        self.viewLayout.addWidget(SubtitleLabel('MVP 横条', self))
+
+        preview = QWidget(self)
+        preview.setObjectName('mvpBannerPreview')
+        preview.setAttribute(Qt.WA_StyledBackground)
+        preview.setStyleSheet('#mvpBannerPreview { background: #1c2127; border-radius: 6px; }')
+        preview_layout = QVBoxLayout(preview)
+        preview_layout.setContentsMargins(8, 4, 8, 4)
+        self.banner = MvpBanner(preview)
+        self.banner.setFixedHeight(80)
+        preview_layout.addWidget(self.banner)
+        self.viewLayout.addWidget(preview)
+
+        preview_controls = QHBoxLayout()
+        preview_controls.addWidget(CaptionLabel('预览阵营', self))
+        self.preview_team = ComboBox(self)
+        self.preview_team.addItem('CT 方 · 蓝色', userData='CT')
+        self.preview_team.addItem('T 方 · 金色', userData='T')
+        preview_controls.addWidget(self.preview_team)
+        preview_controls.addStretch()
+        placement = PushButton('调整位置和大小', self)
+        placement.clicked.connect(self._edit_placement)
+        preview_controls.addWidget(placement)
+        replay = PushButton('重播动画', self)
+        replay.clicked.connect(self._replay_preview)
+        preview_controls.addWidget(replay)
+        self.viewLayout.addLayout(preview_controls)
+
+        form = QFormLayout()
+        form.setVerticalSpacing(9)
+        avatar_row = QHBoxLayout()
+        self.avatar_button = PushButton(self)
+        self.avatar_button.clicked.connect(self._choose_avatar)
+        clear_avatar = PushButton('清除', self)
+        clear_avatar.clicked.connect(self._clear_avatar)
+        avatar_row.addWidget(self.avatar_button, 1)
+        avatar_row.addWidget(clear_avatar)
+        form.addRow('头像', avatar_row)
+
+        cover_row = QHBoxLayout()
+        self.cover_button = PushButton(self)
+        self.cover_button.clicked.connect(self._choose_cover)
+        clear_cover = PushButton('清除', self)
+        clear_cover.setAccessibleName('清除音乐封面')
+        clear_cover.clicked.connect(self._clear_cover)
+        cover_row.addWidget(self.cover_button, 1)
+        cover_row.addWidget(clear_cover)
+        form.addRow('音乐封面', cover_row)
+
+        font_row = QHBoxLayout()
+        self.font_picker = QFontComboBox(self)
+        self.font_picker.setMinimumHeight(32)
+        self.font_picker.setAccessibleName('横条显示字体')
+        self.font_picker.setToolTip('选择系统已安装的字体，应用于名字、音乐盒信息和奖项文案。')
+        self.font_picker.setCurrentFont(QFont(self.font_family or MvpBanner.DEFAULT_FONT_FAMILY))
+        self.font_picker.currentFontChanged.connect(self._set_font)
+        font_row.addWidget(self.font_picker, 1)
+        default_font = PushButton('恢复默认', self)
+        default_font.clicked.connect(self._reset_font)
+        font_row.addWidget(default_font)
+        form.addRow('显示字体', font_row)
+
+        self.name = LineEdit(self)
+        self.name.setMaxLength(48)
+        self.name.setPlaceholderText('留空时使用游戏内名称')
+        self.name.setText(settings['name'])
+        form.addRow('显示名', self.name)
+
+        self.music = LineEdit(self)
+        self.music.setMaxLength(100)
+        self.music.setPlaceholderText('留空时使用当前音乐盒名称')
+        self.music.setText(settings['music'])
+        form.addRow('音乐盒信息', self.music)
+
+        self.award = LineEdit(self)
+        self.award.setMaxLength(80)
+        self.award.setText(settings['award'])
+        self.award.setToolTip('文案中的 {kills} 会替换为显示的击杀数')
+        form.addRow('奖项文案', self.award)
+
+        self.kills = SpinBox(self)
+        self.kills.setRange(-1, 99)
+        self.kills.setSpecialValueText('自动读取本回合')
+        self.kills.setValue(-1 if settings['kills'] is None else settings['kills'])
+        form.addRow('击杀数', self.kills)
+
+        self.seconds = SpinBox(self)
+        self.seconds.setRange(1, 15)
+        self.seconds.setSuffix(' 秒')
+        self.seconds.setValue(settings['seconds'])
+        form.addRow('最长显示时长', self.seconds)
+        self.viewLayout.addLayout(form)
+
+        for field in (self.name, self.music, self.award):
+            field.textChanged.connect(self._update_preview)
+        self.kills.valueChanged.connect(self._update_preview)
+        self.preview_team.currentIndexChanged.connect(self._update_preview)
+        self.finished.connect(self.banner.stop)
+        self._update_preview()
+
+    def settings(self):
+        return dict(self.controller.current_mvp_banner(), avatar=self.avatar_path, music_cover=self.cover_path,
+                    name=self.name.text(), music=self.music.text(), award=self.award.text(), font_family=self.font_family,
+                    kills=None if self.kills.value() == -1 else self.kills.value(),
+                    seconds=self.seconds.value(), layout=self.banner_layout.copy())
+
+    def _choose_avatar(self):
+        path, _ = QFileDialog.getOpenFileName(
+            self, '选择 MVP 头像', '', '图片 (*.png *.jpg *.jpeg *.webp *.bmp *.gif)')
+        if path:
+            self.avatar_path = path
+            self._update_preview()
+
+    def _clear_avatar(self):
+        self.avatar_path = ''
+        self._update_preview()
+
+    def _choose_cover(self):
+        path, _ = QFileDialog.getOpenFileName(
+            self, '选择音乐封面', '', '图片 (*.png *.jpg *.jpeg *.webp *.bmp)')
+        if path:
+            self.cover_path = path
+            self._update_preview()
+
+    def _clear_cover(self):
+        self.cover_path = ''
+        self._update_preview()
+
+    def _set_font(self, font):
+        self.font_family = font.family()
+        self._update_preview()
+
+    def _reset_font(self):
+        self.font_family = ''
+        with QSignalBlocker(self.font_picker):
+            self.font_picker.setCurrentFont(QFont(MvpBanner.DEFAULT_FONT_FAMILY))
+        self._update_preview()
+
+    def _replay_preview(self):
+        self.banner.play(self.seconds.value() * 1000)
+
+    def _edit_placement(self):
+        dialog = MvpBannerPlacementDialog(self._preview_content(), self.banner_layout, self)
+        if dialog.exec():
+            self.banner_layout = dialog.placement()
+        dialog.deleteLater()
+
+    def _preview_content(self):
+        content = self.controller.mvp_banner_content(self.settings(), '示例玩家', 3)
+        return dict(content, team=self.preview_team.currentData())
+
+    def _update_preview(self, *_):
+        for button, path in ((self.avatar_button, self.avatar_path), (self.cover_button, self.cover_path)):
+            filename = Path(path).name
+            button.setText(filename[:32] if filename else '选择图片')
+            button.setToolTip(path)
+        self.banner.set_content(**self._preview_content())
+
+
 class MusicBoxPage(ScrollArea):
     def __init__(self, controller, parent=None):
         super().__init__(parent)
@@ -280,6 +454,20 @@ class MusicBoxPage(ScrollArea):
         self.summary = CaptionLabel('', self)
         self.summary.setWordWrap(True)
         self.layout.addWidget(self.summary)
+
+        mvp = SimpleCardWidget(self)
+        mvp_layout = QHBoxLayout(mvp)
+        mvp_layout.setContentsMargins(16, 12, 16, 12)
+        mvp_layout.addWidget(BodyLabel('游戏内 MVP 横条', mvp), 1)
+        self.mvp_settings = PushButton('设置与预览', mvp)
+        self.mvp_settings.clicked.connect(self._edit_mvp_banner)
+        mvp_layout.addWidget(self.mvp_settings)
+        self.mvp_enable = SwitchButton(mvp)
+        self.mvp_enable.setOnText('开')
+        self.mvp_enable.setOffText('关')
+        self.mvp_enable.checkedChanged.connect(self._toggle_mvp_banner)
+        mvp_layout.addWidget(self.mvp_enable)
+        self.layout.addWidget(mvp)
 
         timing = SimpleCardWidget(self)
         timing_layout = QVBoxLayout(timing)
@@ -386,6 +574,8 @@ class MusicBoxPage(ScrollArea):
         self.enable.blockSignals(True)
         self.enable.setChecked(self.controller.enabled)
         self.enable.blockSignals(False)
+        with QSignalBlocker(self.mvp_enable):
+            self.mvp_enable.setChecked(self.controller.current_mvp_banner()['enabled'])
         self.volume.blockSignals(True)
         self.volume.setValue(int(self.controller.settings['volume']))
         self.volume.blockSignals(False)
@@ -411,7 +601,7 @@ class MusicBoxPage(ScrollArea):
         count = sum(bool(clips) for clips in kit['tracks'].values()) if kit else 0
         self.summary.setText(f'已配置 {count} / {len(SLOTS)} 个事件；可在各事件设置中选择随机或固定播放。' if kit
                              else '音乐盒还没有音频。点击“新建”开始配置，或导入已有音乐包。')
-        for widget in (self.kits, self.create_button, self.import_button):
+        for widget in (self.kits, self.create_button, self.import_button, self.mvp_enable, self.mvp_settings):
             widget.setEnabled(not busy)
         for widget in (self.export_button, self.more):
             widget.setEnabled(bool(kit) and not busy)
@@ -425,6 +615,23 @@ class MusicBoxPage(ScrollArea):
     def _volume_changed(self, value):
         self.controller.set_volume(value)
         self.volume_value.setText(f'{value}%')
+
+    def _toggle_mvp_banner(self, enabled):
+        try:
+            self.controller.set_mvp_banner(dict(self.controller.current_mvp_banner(), enabled=enabled))
+        except (OSError, ValueError) as exc:
+            with QSignalBlocker(self.mvp_enable):
+                self.mvp_enable.setChecked(self.controller.current_mvp_banner()['enabled'])
+            self._error(str(exc))
+
+    def _edit_mvp_banner(self):
+        dialog = MvpBannerDialog(self.controller, self.window())
+        if dialog.exec():
+            try:
+                self.controller.set_mvp_banner(dialog.settings())
+            except (OSError, ValueError) as exc:
+                self._error(str(exc))
+        dialog.deleteLater()
 
     def _timing_changed(self, *_):
         self.controller.set_timing(self.estimate.isChecked(), self.bomb_seconds.value())
@@ -462,7 +669,7 @@ class MusicBoxPage(ScrollArea):
 
     def _delete(self):
         kit = self.controller.kit
-        if kit and MessageBox('删除音乐盒', f"确定删除“{kit['name']}”及其已复制的音频？", self.window()).exec():
+        if kit and MessageBox('删除音乐盒', f"确定删除“{kit['name']}”及其素材？", self.window()).exec():
             self.controller.stop()
             self._run_job(lambda: self.controller.library.delete(kit['id']), '音乐盒已删除')
 
@@ -491,7 +698,8 @@ class MusicBoxPage(ScrollArea):
         if path:
             if not path.lower().endswith('.zip'):
                 path += '.zip'
-            self._run_job(lambda: self.controller.library.export(kit['id'], path), '音乐盒已导出')
+            banner = self.controller.current_mvp_banner()
+            self._run_job(lambda: self.controller.library.export(kit['id'], path, mvp_banner=banner), '音乐盒已导出')
 
     def _run_job(self, operation, message, select=False):
         if self.job is not None:
