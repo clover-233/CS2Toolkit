@@ -2,9 +2,9 @@ from PySide6.QtCore import Qt, QUrl, QTimer
 from shiboken6 import isValid
 from PySide6.QtMultimedia import QMediaPlayer, QAudioOutput
 from qfluentwidgets import (BodyLabel, ComboBox, LineEdit, ListWidget, MessageBoxBase,
-                           PushButton, SubtitleLabel)
+                           PushButton, SubtitleLabel, SpinBox)
 
-from ..logic.builtin_media import STYLE_NAMES, catalog_entries, media_path
+from ..logic.builtin_media import STYLE_NAMES, catalog_choices, find_entry, media_path
 from .kill_icon_label import KillIconLabel
 
 
@@ -18,10 +18,10 @@ class BuiltinMediaDialog(MessageBoxBase):
         self._preview_generation = 0
         self.audio_player = None
         self.audio_output = None
-        self.entries = catalog_entries(kind, library_root)
+        self.entries = catalog_choices(kind, library_root)
         self.entries.sort(key=lambda item: (not item.get('native_effect', False), item.get('style', ''), item.get('name', '')))
         self.visible_entries = []
-        self.titleLabel = SubtitleLabel('选择软件已有的' + ('击杀图标' if kind == 'icon' else '音效'), self)
+        self.titleLabel = SubtitleLabel('选择软件已有的' + ('连杀风格' if kind == 'icon' else '音效'), self)
         self.viewLayout.addWidget(self.titleLabel)
         self.style_combo = ComboBox(self)
         self.style_combo.addItem('全部风格', userData='')
@@ -39,6 +39,13 @@ class BuiltinMediaDialog(MessageBoxBase):
         self.preview_label.setFixedSize(180, 130)
         self.preview_label.setVisible(kind == 'icon')
         self.viewLayout.addWidget(self.preview_label, 0, Qt.AlignHCenter)
+        self.kill_preview_count = SpinBox(self)
+        self.kill_preview_count.setRange(1, 50)
+        self.kill_preview_count.setPrefix('预览第 ')
+        self.kill_preview_count.setSuffix(' 杀')
+        self.kill_preview_count.setVisible(kind == 'icon')
+        self.kill_preview_count.valueChanged.connect(self._selection_changed)
+        self.viewLayout.addWidget(self.kill_preview_count)
         self.preview_btn = PushButton('预览图片' if kind == 'icon' else '试听音效', self)
         self.preview_btn.clicked.connect(self._preview)
         self.viewLayout.addWidget(self.preview_btn)
@@ -48,7 +55,7 @@ class BuiltinMediaDialog(MessageBoxBase):
         note = BodyLabel('素材来源：KillConfirm 5.0；游戏资源归原权利人所有。', self)
         note.setWordWrap(True)
         self.viewLayout.addWidget(note)
-        self.yesButton.setText('使用此素材')
+        self.yesButton.setText('使用整套风格' if kind == 'icon' else '使用此素材')
         self.cancelButton.setText('取消')
         self.yesButton.clicked.disconnect()
         self.yesButton.clicked.connect(self._accept_selection)
@@ -84,7 +91,7 @@ class BuiltinMediaDialog(MessageBoxBase):
         self.yesButton.setEnabled(entry is not None)
         self.preview_btn.setEnabled(entry is not None)
         if self.kind == 'icon':
-            self.preview_btn.setText('预览动画' if entry and entry.get('native_effect') else '预览图片')
+            self.preview_btn.setText('预览此杀效果' if entry and entry.get('series') else '预览图片')
         self.status_label.setText(f'共 {len(self.visible_entries)} 项；可预览后选择。' if entry else '没有匹配的素材。')
         if self.kind == 'icon' and entry:
             self._preview()
@@ -94,7 +101,11 @@ class BuiltinMediaDialog(MessageBoxBase):
         if not entry:
             return
         try:
-            path = media_path(entry, self.library_root)
+            preview_entry = entry
+            if self.kind == 'icon' and entry.get('series'):
+                identities = entry['series']
+                preview_entry = find_entry('icon', identities[min(self.kill_preview_count.value()-1, len(identities)-1)], self.library_root)
+            path = media_path(preview_entry, self.library_root)
         except ValueError:
             self.status_label.setText('素材文件缺失，请重新解压完整测试包。')
             return
@@ -109,12 +120,10 @@ class BuiltinMediaDialog(MessageBoxBase):
                     QTimer.singleShot(100, retry)
                 else:
                     self.status_label.setText('该素材尚未准备好，可稍后再次预览。')
-            elif entry.get('atlas'):
-                self.status_label.setText('这是图集原图，选择后整张显示；不包含原程序实时绘制的动画。')
-                self.preview_label.show()
             else:
                 self.preview_label.show()
-                self.status_label.setText('工具箱原生动画，预览只播放一次。' if entry.get('native_effect') else '可选择此图片用于击杀反馈。')
+                self.status_label.setText((f"整套包含 {len(entry['series'])} 档连杀图标，自动配套音效；超过档数沿用最后一档。\n"
+                                          + entry.get('description', '')) if entry.get('series') else '可选择此图片用于击杀反馈。')
         else:
             if self.audio_player is None:
                 self.audio_player = QMediaPlayer(self)

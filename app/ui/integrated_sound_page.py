@@ -500,6 +500,23 @@ class IntegratedSoundPage(QWidget):
         if self.config_manager and not self.config_manager.get("gsi_enabled", True):
             return
 
+        map_name = game_state.get('map', {}).get('name', '')
+        previous_map = getattr(self, '_kill_session_map', None)
+        if map_name != previous_map and (previous_map is not None or map_name):
+            self._kill_session_map = map_name
+            self.round_kills = self.previous_round_kills = 0
+            self.previous_weapon_states.clear()
+            stats = game_state.get('player', {}).get('match_stats', {})
+            self.previous_kills = stats.get('kills', 0)
+            self.previous_deaths = stats.get('deaths', 0)
+            self.previous_round_phase = game_state.get('round', {}).get('phase', '')
+            self.previous_observing_state = False
+            self.previous_observer_slot = None
+            self.previous_is_alive = game_state.get('player', {}).get('state', {}).get('health', 0) > 0
+            self._kill_session_needs_baseline = True
+        if not map_name and previous_map is not None:
+            return
+
         player = game_state.get('player', {})
         if not player:
             return
@@ -535,6 +552,21 @@ class IntegratedSoundPage(QWidget):
             self.previous_round_phase = game_state.get('round', {}).get('phase', '')
             self.previous_observing_state = is_observing
             self.previous_is_alive = is_alive
+            return
+
+        if getattr(self, '_kill_session_needs_baseline', False):
+            stats = player.get('match_stats', {})
+            kills = stats.get('kills')
+            if type(kills) is not int or kills < 0:
+                return
+            self.previous_kills = kills
+            self.previous_deaths = stats.get('deaths', 0)
+            self.previous_round_phase = game_state.get('round', {}).get('phase', '')
+            self.previous_observing_state = False
+            self.previous_observer_slot = observer_slot
+            self.previous_is_alive = is_alive
+            self.previous_health = player_state.get('health', 100)
+            self._kill_session_needs_baseline = False
             return
 
         # 处理武器相关事件

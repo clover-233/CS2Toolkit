@@ -1,9 +1,30 @@
 {
   "version": 1,
-  "image_id": "icon:crossfire__iconpacks__default__badge_multi2.png",
   "animation": {
-    "type": "pop",
-    "duration_ms": 650,
+    "type": "layers",
+    "duration_ms": 1000,
     "fps": 20
-  }
+  },
+  "layers": [
+    {
+      "image_id": "icon:crossfire__iconpacks__default__badge_multi2.png",
+      "rect": [
+        0,
+        0,
+        1,
+        1
+      ]
+    },
+    {
+      "image_id": "icon:crossfire__iconpacks__default__multi2_fx.png",
+      "rect": [
+        0.12,
+        0.12,
+        0.76,
+        0.76
+      ],
+      "blend": "add",
+      "fade_ms": 350
+    }
+  ]
 }

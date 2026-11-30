@@ -10,13 +10,20 @@ SETTINGS = ('kill_icon_width', 'kill_icon_height', 'kill_icon_offset_x', 'kill_i
 
 
 def icon_entry(identity):
-    return library.find_entry('icon', identity)
+    entry = library.find_entry('icon', identity)
+    if entry and entry.get('preset_id'):
+        return library.find_entry('icon', entry['preset_id']) or entry
+    return entry
 
 
-def _path(identity):
-    entry = icon_entry(identity)
+def _path(identity, index=0):
+    entry = library.find_entry('icon', identity)
     if entry is None:
         return ''
+    if entry.get('series'):
+        entry = library.find_entry('icon', entry['series'][min(index, len(entry['series'])-1)])
+        if entry is None:
+            return ''
     try:
         return str(library.media_path(entry))
     except (OSError, ValueError):
@@ -34,6 +41,7 @@ def set_scheme(config, scheme):
 def select_builtin_icon(config, entry, index=None):
     if not isinstance(entry, dict) or icon_entry(entry.get('id')) is None:
         raise ValueError('Unknown built-in icon')
+    entry = icon_entry(entry['id'])
     visual = dict(config.get('visual', {}))
     builtin = copy.deepcopy(visual.get('kill_icon_builtin', {}))
     if not isinstance(builtin, dict):
@@ -87,11 +95,18 @@ def effective_kill_settings(visual):
     if isinstance(settings, dict):
         result.update({key: settings[key] for key in SETTINGS if key in settings})
     result['kill_icon_path'] = _path(builtin.get('icon_id'))
-    result['kill_icon_is_advanced'] = bool(builtin.get('advanced'))
     icons = builtin.get('icons_1_5', [])
     icons = icons if isinstance(icons, list) else []
-    result['kill_icons_1_5'] = [{'path': _path(icons[i] if i < len(icons) and icons[i] else builtin.get('icon_id'))}
-                               for i in range(max(5, min(50, len(icons))))]
+    scheme = icon_entry(builtin.get('icon_id')) or {}
+    # Migrate the old 'one badge repeated in every slot' choice without writing
+    # over any explicit per-kill user overrides or custom preferences.
+    advanced = bool(builtin.get('advanced')) and (any(icons) or not scheme.get('series'))
+    result['kill_icon_is_advanced'] = advanced
+    result['kill_icon_series'] = [_path(identity) for identity in scheme.get('series', [])] if not advanced else []
+    result['kill_icon_path'] = _path(scheme.get('id', builtin.get('icon_id')))
+    result['kill_icon_preset_name'] = scheme.get('name', '') if scheme.get('series') else ''
+    result['kill_icons_1_5'] = [{'path': _path(icons[i] if i < len(icons) and icons[i] else scheme.get('id', builtin.get('icon_id')), i)}
+                               for i in range(min(50, max(5, len(icons), len(scheme.get('series', [])))))]
     return result
 
 
@@ -103,11 +118,15 @@ def builtin_audio_override(config, kill_count):
     builtin = builtin if isinstance(builtin, dict) else {}
     index = max(0, min(9999, int(kill_count)-1))
     icons = builtin.get('icons_1_5', [])
-    selected_index = min(index, len(icons)-1) if isinstance(icons, list) and icons else -1
-    identity = (icons[selected_index] if builtin.get('advanced') and selected_index >= 0
+    icons = icons if isinstance(icons, list) else []
+    base = icon_entry(builtin.get('icon_id')) or {}
+    selected_index = min(index, max(len(icons), len(base.get('series', [])), 1)-1)
+    identity = (icons[selected_index] if builtin.get('advanced') and selected_index < len(icons)
                 and icons[selected_index] else builtin.get('icon_id'))
     image = icon_entry(identity) or {}
     sounds = [entry for entry in library.catalog_entries('audio') if entry.get('style') == image.get('style')]
+    if image.get('sound_pack'):
+        sounds = [entry for entry in sounds if entry.get('pack') == image['sound_pack']]
     sounds.sort(key=lambda entry: ('special' in entry.get('pack', ''), entry.get('pack', ''), entry.get('file', '')))
     desired = image.get('audio_role') or f'kill_{index+1}'
     sound = next((entry for entry in sounds if desired in entry.get('slots', [])), None)

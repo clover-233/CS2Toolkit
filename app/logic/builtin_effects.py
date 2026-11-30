@@ -15,7 +15,7 @@ from pathlib import Path
 from threading import RLock
 
 from PySide6.QtCore import QBuffer, QIODevice, QRectF, QSize, Qt
-from PySide6.QtGui import QImage, QImageReader, QPainter
+from PySide6.QtGui import QImage, QImageReader, QPainter, QColor
 
 from app.logic import builtin_media
 
@@ -66,6 +66,7 @@ class PreparedEffect:
     duration_ms: int
     source: Path
     source_signature: tuple
+    dependencies: tuple = ()
 
     @property
     def byte_count(self):
@@ -79,9 +80,11 @@ def render_effect(path, size, root=None):
     if not isinstance(document, dict) or document.get('version') != 1:
         raise ValueError('Unsupported built-in effect')
     animation = document.get('animation')
-    if not isinstance(animation, dict) or animation.get('type') not in {'pop', 'slide', 'pulse', 'atlas'}:
+    if not isinstance(animation, dict) or animation.get('type') not in {'pop', 'slide', 'pulse', 'atlas', 'layers'}:
         raise ValueError('Unsupported built-in animation')
     root = Path(root or builtin_media.library_root()).resolve()
+    if animation['type'] == 'layers':
+        return _render_layers(document, description, size, root)
     # Descriptors may be exported elsewhere, but their sources can ONLY be raw
     # images from this fixed bundled catalog. Never follow another descriptor.
     image_id = document.get('image_id')
@@ -98,7 +101,7 @@ def render_effect(path, size, root=None):
     dimensions = reader.size()
     if not dimensions.isValid() or dimensions.width() * dimensions.height() > MAX_SOURCE_PIXELS:
         raise ValueError('Built-in image exceeds its pixel budget')
-    if max(dimensions.width(), dimensions.height()) > 2048:
+    if animation['type'] != 'atlas' and max(dimensions.width(), dimensions.height()) > 2048:
         reader.setScaledSize(dimensions.scaled(QSize(2048, 2048), Qt.KeepAspectRatio))
     image = reader.read()
     if image.isNull():
@@ -108,13 +111,14 @@ def render_effect(path, size, root=None):
     fps = _integer(animation.get('fps', 24), 1, 30)
     count = min(MAX_FRAMES, max(2, math.ceil(duration * fps / 1000)))
     kind = animation['type']
-    columns = rows = 1
+    columns = rows = source_frames = 1
     if kind == 'atlas':
-        columns = _integer(animation.get('columns', 1), 1, 30)
-        rows = _integer(animation.get('rows', 1), 1, 30)
+        columns = _integer(animation.get('columns', 1), 1, 128)
+        rows = _integer(animation.get('rows', 1), 1, 128)
         if columns > image.width() or rows > image.height():
             raise ValueError('Atlas cells have no pixels')
-        count = _integer(animation.get('frames', columns * rows), 1, min(MAX_FRAMES, columns * rows))
+        source_frames = _integer(animation.get('frames', columns * rows), 1, columns * rows)
+        count = min(MAX_FRAMES, source_frames)
     frames = []
     for index in range(count):
         progress = index / max(1, count - 1)
@@ -133,7 +137,8 @@ def render_effect(path, size, root=None):
         source_rect = QRectF(0, 0, image.width(), image.height())
         if kind == 'atlas':
             cell_width, cell_height = image.width() / columns, image.height() / rows
-            source_rect = QRectF((index % columns) * cell_width, (index // columns) * cell_height,
+            cell = round(index * (source_frames-1) / max(1, count-1))
+            source_rect = QRectF((cell % columns) * cell_width, (cell // columns) * cell_height,
                                  cell_width, cell_height)
         fit = min(width / source_rect.width(), height / source_rect.height()) * scale
         drawn_width, drawn_height = source_rect.width() * fit, source_rect.height() * fit
@@ -147,6 +152,102 @@ def render_effect(path, size, root=None):
         frames.append(frame)
     digest = hashlib.sha256(description + b'\0' + encoded + str((source, width, height)).encode()).hexdigest()
     return PreparedEffect(digest, tuple(frames), duration, source, source_signature)
+
+
+def _render_layers(document, description, size, root):
+    """Compose a complete badge from bounded, catalog-owned layers off thread."""
+    layers = document.get('layers')
+    if not isinstance(layers, list) or not 1 <= len(layers) <= 20:
+        raise ValueError('Invalid composition layers')
+    animation = document['animation']
+    duration = _integer(animation.get('duration_ms', 1800), 100, 3000)
+    fps = _integer(animation.get('fps', 20), 1, 30)
+    count = min(MAX_FRAMES, max(2, math.ceil(duration * fps / 1000)))
+    width, height = _size(size)
+    images, sources, signatures, specifications = {}, [], [], []
+    encoded_bytes = decoded_bytes = 0
+    digest = hashlib.sha256(description + str((width, height)).encode())
+    for layer in layers:
+        if not isinstance(layer, dict):
+            raise ValueError('Invalid composition layer')
+        identity = layer.get('image_id')
+        image_key = identity, layer.get('tint')
+        entry = builtin_media.find_entry('icon', identity, root)
+        if entry is None or Path(entry.get('file', '')).suffix.lower() not in RAW_IMAGES:
+            raise ValueError('Composition requires a bundled raw image')
+        source = builtin_media.media_path(entry, root)
+        if image_key not in images:
+            signature = _stat(source)
+            encoded = _read_bounded(source, MAX_SOURCE_BYTES)
+            encoded_bytes += len(encoded)
+            if encoded_bytes > 48 * 1024 * 1024:
+                raise ValueError('Composition exceeds its source budget')
+            buffer = QBuffer(); buffer.setData(encoded); buffer.open(QIODevice.ReadOnly)
+            reader = QImageReader(buffer); reader.setAutoTransform(True)
+            dimensions = reader.size()
+            if not dimensions.isValid() or dimensions.width()*dimensions.height() > MAX_SOURCE_PIXELS:
+                raise ValueError('Composition image exceeds its pixel budget')
+            projected_bytes = dimensions.width()*dimensions.height()*4
+            if decoded_bytes + projected_bytes > 96 * 1024 * 1024:
+                raise ValueError('Composition exceeds its decode budget')
+            image = reader.read()
+            if image.isNull():
+                raise ValueError('Composition image cannot be decoded')
+            if layer.get('tint'):
+                colour = QColor(layer['tint'])
+                if not colour.isValid():
+                    raise ValueError('Invalid layer tint')
+                image = image.convertToFormat(QImage.Format_ARGB32_Premultiplied)
+                painter = QPainter(image)
+                painter.setCompositionMode(QPainter.CompositionMode_SourceIn)
+                painter.fillRect(image.rect(), colour); painter.end()
+            images[image_key] = image
+            decoded_bytes += image.sizeInBytes()
+            sources.append(source); signatures.append(signature)
+            digest.update(str(source).encode()); digest.update(encoded)
+        image = images[image_key]
+        rect = layer.get('rect', [0, 0, 1, 1])
+        if (not isinstance(rect, list) or len(rect) != 4 or any(
+                isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value)
+                or abs(value) > 4 for value in rect) or rect[2] <= 0 or rect[3] <= 0):
+            raise ValueError('Invalid layer rectangle')
+        atlas = layer.get('atlas', {})
+        columns = _integer(atlas.get('columns', 1), 1, 128)
+        rows = _integer(atlas.get('rows', 1), 1, 128)
+        cells = _integer(atlas.get('frames', columns*rows), 1, columns*rows)
+        if columns > image.width() or rows > image.height():
+            raise ValueError('Layer cells have no pixels')
+        specifications.append((layer, image, rect, columns, rows, cells))
+    frames = []
+    for index in range(count):
+        progress = index / max(1, count-1)
+        elapsed = progress * duration
+        scale = .8 + .2 * min(1., progress*6)
+        opacity = min(1., .35+progress*8) * min(1., (1-progress)*6)
+        frame = QImage(width, height, QImage.Format_ARGB32_Premultiplied); frame.fill(Qt.transparent)
+        painter = QPainter(frame); painter.setRenderHint(QPainter.SmoothPixmapTransform)
+        for layer, image, rect, columns, rows, cells in specifications:
+            alpha = opacity
+            if layer.get('fade_ms'):
+                fade_ms = _integer(layer['fade_ms'], 1, 3000)
+                alpha *= max(0., 1-elapsed/fade_ms)
+            if alpha <= 0:
+                continue
+            painter.setOpacity(alpha)
+            painter.setCompositionMode(QPainter.CompositionMode_Plus if layer.get('blend') == 'add'
+                                       else QPainter.CompositionMode_SourceOver)
+            cell = min(cells-1, round(progress*(cells-1)))
+            source_rect = QRectF((cell % columns)*image.width()/columns, (cell//columns)*image.height()/rows,
+                                 image.width()/columns, image.height()/rows)
+            x, y, w, h = rect
+            target_width, target_height = w*width, h*height
+            fit = min(target_width/source_rect.width(), target_height/source_rect.height())
+            drawn_w, drawn_h = source_rect.width()*fit*scale, source_rect.height()*fit*scale
+            painter.drawImage(QRectF((x+w/2)*width-drawn_w/2, (y+h/2)*height-drawn_h/2, drawn_w, drawn_h),
+                              image, source_rect)
+        painter.end(); frames.append(frame)
+    return PreparedEffect(digest.hexdigest(), tuple(frames), duration, sources[0], signatures[0],
+                          tuple(zip(sources[1:], signatures[1:])))
 
 
 class EffectCache:
@@ -183,7 +284,8 @@ class EffectCache:
             alias = self._aliases.get(request)
             if alias is not None and alias[0] == signature:
                 prepared = self._frames.get(alias[1])
-                if prepared is not None and _stat(prepared.source) == prepared.source_signature:
+                if (prepared is not None and _stat(prepared.source) == prepared.source_signature
+                        and all(_stat(path) == stamp for path, stamp in prepared.dependencies)):
                     self._frames.move_to_end(alias[1])
                     self._aliases.move_to_end(request)
                     return prepared

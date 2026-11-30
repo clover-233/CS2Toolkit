@@ -2,8 +2,11 @@
   "version": 1,
   "image_id": "icon:custommodule__iconpacks__custommodule__5.png",
   "animation": {
-    "type": "pop",
-    "duration_ms": 650,
-    "fps": 20
+    "type": "atlas",
+    "duration_ms": 6700,
+    "fps": 30,
+    "columns": 11,
+    "rows": 19,
+    "frames": 201
   }
 }

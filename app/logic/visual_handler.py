@@ -657,6 +657,7 @@ class OverlayWindow(QWidget):
             self.kill_media_player.stop()
             self.kill_media_player.setSource(QUrl())
             if not self.kill_icon_label.set_media(path, self.kill_icon_gif_max_ms):
+                record('kill_icon_media_unready', native=path.lower().endswith('.killfx'))
                 self.kill_icon_label.hide()
                 self._check_hide()
                 return
@@ -826,6 +827,7 @@ class VisualHandler(QObject):
         self.kill_icon_enabled = kill_config.get('kill_icon_enabled', False)
         self.kill_icon_is_advanced = kill_config.get('kill_icon_is_advanced', False)
         self.kill_icon_path = kill_config.get('kill_icon_path', '')
+        self.kill_icon_series = kill_config.get('kill_icon_series', [])
         self.kill_icons_1_5 = kill_config.get('kill_icons_1_5', [{} for _ in range(5)])
         self.overlay.kill_icon_width = kill_config.get('kill_icon_width', 120)
         self.overlay.kill_icon_height = kill_config.get('kill_icon_height', 120)
@@ -843,7 +845,9 @@ class VisualHandler(QObject):
             return
         paths = [item.get('path', '') for item in self.kill_icons_1_5 if isinstance(item, dict)] \
             if self.kill_icon_is_advanced else [self.kill_icon_path]
-        if self.kill_icon_is_advanced and paths:
+        if not self.kill_icon_is_advanced and self.kill_icon_series:
+            paths = self.kill_icon_series
+        if (self.kill_icon_is_advanced or self.kill_icon_series) and paths:
             paths = paths[min(max(0, next_count-1), len(paths)-1):]
         # Warming farther slots can evict an already-ready immediate slot in a
         # small LRU. Only prepare the next configured native effect here.
@@ -853,11 +857,36 @@ class VisualHandler(QObject):
 
     def process_gsi(self, game_state: dict):
         self._update_config()
+        map_name = game_state.get('map', {}).get('name', '')
+        previous_map = getattr(self, '_kill_session_map', None)
+        if map_name != previous_map and (previous_map is not None or map_name):
+            self._kill_session_map = map_name
+            self._last_match_kills = -1
+            self._round_start_kills = 0
+            self._last_local_deaths = None
+            self._kill_life_dead = False
+            self._last_phase = ''
+            self._kill_effect_map = ''
+            self.overlay.clear_kill_icon()
+            record('kill_icon_session_reset', in_map=bool(map_name))
+        if not map_name and previous_map is not None:
+            # Menu snapshots can retain the previous player's match_stats.
+            # A missing map ends the session; a buy/Esc menu with a map does not.
+            self.overlay._capture_scene_active = False
+            if self.is_flashed:
+                self.is_flashed = False
+                self.signals.update_flash.emit(0)
+                self._restore_flash_audio_reduction()
+            if self.is_dead:
+                self.is_dead = False
+                self.signals.hide_death.emit()
+            if self._boss_key_triggered or self._boss_key_restore_pending:
+                self._restore_boss_key_context()
+            return
         focused = bool(getattr(self.overlay, '_game_focused', False))
         if focused and not getattr(self, '_kill_effect_previous_focus', False):
             self._prewarm_kill_effects(max(1, self._last_match_kills-self._round_start_kills+1))
         self._kill_effect_previous_focus = focused
-        map_name = game_state.get('map', {}).get('name', '')
         if map_name and map_name != getattr(self, '_kill_effect_map', ''):
             self._kill_effect_map = map_name
             self._prewarm_kill_effects()
@@ -1018,6 +1047,8 @@ class VisualHandler(QObject):
                         icon_to_show = self.kill_icon_path
                 else:
                     icon_to_show = self.kill_icon_path
+                    if self.kill_icon_series:
+                        icon_to_show = self.kill_icon_series[min(max(0, current_round_kills-1), len(self.kill_icon_series)-1)]
 
                 if not external_kills and icon_to_show and os.path.exists(icon_to_show):
                     record('kill_icon_trigger', life_kills=current_round_kills)

@@ -29,6 +29,7 @@ _DATA_NAMES = frozenset({
     "preconfig.json", "configs", "music_kits", "imported", "thumbnails",
     "cs2toolkit_data_path.txt", "cs2toolkit", "release_endpoints.local.json",
     "update-cache", "install-plan.json", "install-result.json", "installed.json", "pending.json",
+    "local-test-build.json",
 })
 _RESERVED = {"con", "prn", "aux", "nul", "clock$", "conin$", "conout$"}
 _RESERVED.update(f"{prefix}{number}" for prefix in ("com", "lpt") for number in "123456789¹²³")

@@ -74,6 +74,33 @@ class UpdateControllerTests(unittest.TestCase):
         self.assertTrue(pump_until(lambda: not self.updater.busy))
         APP.processEvents()
 
+    def test_explicit_install_local_test_marker_blocks_download_and_exit_install(self):
+        manifest = write_package_manifest(self.install, '1.6.0', 'UserAlias.exe')
+        (self.install/'local-test-build.json').write_text(json.dumps({'build_id': manifest['build_id']}))
+        with patch.object(self.updater, '_resume_ready', side_effect=AssertionError('must not resume')):
+            self.check()
+        self.assertEqual(self.states[-1][0], 'local_test')
+        self.assertFalse((self.cache/'pending.json').exists())
+        self.updater._ready_plan = self.cache/'old-plan.json'
+        with patch('app.updates.controller.launch_install') as launch:
+            self.updater.shutdown()
+            launch.assert_not_called()
+
+    def test_marker_for_another_build_does_not_disable_normal_updates(self):
+        write_package_manifest(self.install, '1.6.0', 'UserAlias.exe')
+        (self.install/'local-test-build.json').write_text(json.dumps({'build_id': '0'*64}))
+        self.check()
+        self.assertEqual(self.states[-1][0], 'ready')
+
+    def test_non_object_marker_does_not_block_normal_update_or_ready_install(self):
+        write_package_manifest(self.install, '1.6.0', 'UserAlias.exe')
+        (self.install/'local-test-build.json').write_text('[]')
+        self.check()
+        self.assertEqual(self.states[-1][0], 'ready')
+        with patch('app.updates.controller.launch_install') as launch:
+            self.updater.shutdown()
+            launch.assert_called_once()
+
     def test_same_version_changed_hash_stages_and_waits_until_true_quit(self):
         self.check()
         self.assertEqual((self.install/'UserAlias.exe').read_bytes(), b'old exe')

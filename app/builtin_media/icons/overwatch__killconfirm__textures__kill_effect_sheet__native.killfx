@@ -2,8 +2,11 @@
   "version": 1,
   "image_id": "icon:overwatch__killconfirm__textures__kill_effect_sheet.png",
   "animation": {
-    "type": "pop",
-    "duration_ms": 650,
-    "fps": 20
+    "type": "atlas",
+    "duration_ms": 870,
+    "fps": 30,
+    "columns": 7,
+    "rows": 3,
+    "frames": 21
   }
 }

@@ -15,7 +15,8 @@
       "file": "icons/apex__killconfirm__textures__hitmark.png",
       "atlas": false,
       "sha256": "183360786ba47eca8b27d406f0cc75864e9601e6aa8fcafba3e6ecf3d2fec16d",
-      "original_file": "Assets/GameStyles/apex/killconfirm/textures/hitmark.png"
+      "original_file": "Assets/GameStyles/apex/killconfirm/textures/hitmark.png",
+      "preset_id": "preset:apex"
     },
     {
       "id": "icon:battlefield1__killconfirm__textures__killicon_battlefield1_crit.png",
@@ -35,7 +36,8 @@
       "file": "icons/battlefield1__killconfirm__textures__killicon_battlefield1_default.png",
       "atlas": false,
       "sha256": "381b57c1fc460b4a7b47f47a90baf61888a19148f5d1d430ed2a3dae614be8ee",
-      "original_file": "Assets/GameStyles/battlefield1/killconfirm/textures/killicon_battlefield1_default.png"
+      "original_file": "Assets/GameStyles/battlefield1/killconfirm/textures/killicon_battlefield1_default.png",
+      "preset_id": "preset:battlefield1"
     },
     {
       "id": "icon:battlefield1__killconfirm__textures__killicon_battlefield1_explosion.png",
@@ -170,7 +172,8 @@
       "file": "icons/battlefield2042__killconfirm__textures__NormalSkull.png",
       "atlas": false,
       "sha256": "36bf453e54fc50b075f5f093e5f14b2704b1b408dbb7c14e653f26936cf5ed34",
-      "original_file": "Assets/GameStyles/battlefield2042/killconfirm/textures/NormalSkull.png"
+      "original_file": "Assets/GameStyles/battlefield2042/killconfirm/textures/NormalSkull.png",
+      "preset_id": "preset:battlefield2042"
     },
     {
       "id": "icon:battlefield2042__killconfirm__textures__NormalSkullSprite.png",
@@ -200,7 +203,8 @@
       "file": "icons/battlefield4__killconfirm__textures__killicon_battlefield1_default.png",
       "atlas": false,
       "sha256": "381b57c1fc460b4a7b47f47a90baf61888a19148f5d1d430ed2a3dae614be8ee",
-      "original_file": "Assets/GameStyles/battlefield4/killconfirm/textures/killicon_battlefield1_default.png"
+      "original_file": "Assets/GameStyles/battlefield4/killconfirm/textures/killicon_battlefield1_default.png",
+      "preset_id": "preset:battlefield4"
     },
     {
       "id": "icon:battlefield4__killconfirm__textures__killicon_battlefield1_headshot.png",
@@ -232,7 +236,8 @@
       "file": "icons/battlefield5__killconfirm__textures__killicon_battlefield5_default.png",
       "atlas": false,
       "sha256": "194a72a3445912f5ff8bd5a2d69bd2ccb3b2a1e3b8068aa8e243f028891e1e4b",
-      "original_file": "Assets/GameStyles/battlefield5/killconfirm/textures/killicon_battlefield5_default.png"
+      "original_file": "Assets/GameStyles/battlefield5/killconfirm/textures/killicon_battlefield5_default.png",
+      "preset_id": "preset:battlefield5"
     },
     {
       "id": "icon:battlefield5__killconfirm__textures__killicon_battlefield5_headshot.png",
@@ -705,7 +710,8 @@
       "file": "icons/custommodule__iconpacks__custommodule__1.png",
       "atlas": true,
       "sha256": "63ad0d5aab1afa5ea58731641d32afba0369c95834d0536f48d81b9e2f2a70ee",
-      "original_file": "Assets/GameStyles/custommodule/iconpacks/custommodule/1.png"
+      "original_file": "Assets/GameStyles/custommodule/iconpacks/custommodule/1.png",
+      "preset_id": "preset:custommodule"
     },
     {
       "id": "icon:custommodule__iconpacks__custommodule__2.png",
@@ -715,7 +721,8 @@
       "file": "icons/custommodule__iconpacks__custommodule__2.png",
       "atlas": false,
       "sha256": "e56b6defb6d568f3dac8c160998fae3b2a6df500510a682d13162a9ed1e70e02",
-      "original_file": "Assets/GameStyles/custommodule/iconpacks/custommodule/2.png"
+      "original_file": "Assets/GameStyles/custommodule/iconpacks/custommodule/2.png",
+      "preset_id": "preset:custommodule"
     },
     {
       "id": "icon:custommodule__iconpacks__custommodule__3.png",
@@ -725,7 +732,8 @@
       "file": "icons/custommodule__iconpacks__custommodule__3.png",
       "atlas": false,
       "sha256": "ce766a34068b133d374cf90421c520c5e4a80dbb4007f821bad1ffbead50fd34",
-      "original_file": "Assets/GameStyles/custommodule/iconpacks/custommodule/3.png"
+      "original_file": "Assets/GameStyles/custommodule/iconpacks/custommodule/3.png",
+      "preset_id": "preset:custommodule"
     },
     {
       "id": "icon:custommodule__iconpacks__custommodule__4.png",
@@ -735,7 +743,8 @@
       "file": "icons/custommodule__iconpacks__custommodule__4.png",
       "atlas": false,
       "sha256": "ebf51360e3a0141ad8d453a3e10159a46821b64035efee66cb713f5cd3a84966",
-      "original_file": "Assets/GameStyles/custommodule/iconpacks/custommodule/4.png"
+      "original_file": "Assets/GameStyles/custommodule/iconpacks/custommodule/4.png",
+      "preset_id": "preset:custommodule"
     },
     {
       "id": "icon:custommodule__iconpacks__custommodule__5.png",
@@ -745,7 +754,8 @@
       "file": "icons/custommodule__iconpacks__custommodule__5.png",
       "atlas": false,
       "sha256": "d3902723f3ecf0d32da1db05cb8c3e7c6aed46b312acebffdb977836bcb982cf",
-      "original_file": "Assets/GameStyles/custommodule/iconpacks/custommodule/5.png"
+      "original_file": "Assets/GameStyles/custommodule/iconpacks/custommodule/5.png",
+      "preset_id": "preset:custommodule"
     },
     {
       "id": "icon:custommodule__iconpacks__custommodule__pack_head.webp",
@@ -775,7 +785,8 @@
       "file": "icons/dagoujiao__killconfirm__textures__common.png",
       "atlas": false,
       "sha256": "9e78e5a1df2316babd7872c1efd6503eddb5dc46889521af9e6a897ddd75420b",
-      "original_file": "Assets/GameStyles/dagoujiao/killconfirm/textures/common.png"
+      "original_file": "Assets/GameStyles/dagoujiao/killconfirm/textures/common.png",
+      "preset_id": "preset:dagoujiao"
     },
     {
       "id": "icon:dagoujiao__killconfirm__textures__dog_pack.jpg",
@@ -946,7 +957,8 @@
       "file": "icons/deltaforce__killconfirm__textures__killicon_df_default.png",
       "atlas": false,
       "sha256": "05c46d413c618975d9677a0d30f380d30e823e03f2d6f663dfea23542cf913b8",
-      "original_file": "Assets/GameStyles/deltaforce/killconfirm/textures/killicon_df_default.png"
+      "original_file": "Assets/GameStyles/deltaforce/killconfirm/textures/killicon_df_default.png",
+      "preset_id": "preset:deltaforce"
     },
     {
       "id": "icon:deltaforce__killconfirm__textures__killicon_df_headshot.png",
@@ -978,7 +990,8 @@
       "file": "icons/doubao__killconfirm__textures__1kill.png",
       "atlas": false,
       "sha256": "1452cbae9d4eb2d68b7972d21141914ef5d12d1cee5f41e19bf3023de2e20fae",
-      "original_file": "Assets/GameStyles/doubao/killconfirm/textures/1kill.png"
+      "original_file": "Assets/GameStyles/doubao/killconfirm/textures/1kill.png",
+      "preset_id": "preset:doubao"
     },
     {
       "id": "icon:doubao__killconfirm__textures__2kill.png",
@@ -988,7 +1001,8 @@
       "file": "icons/doubao__killconfirm__textures__2kill.png",
       "atlas": false,
       "sha256": "1b80e15954abce1ac0cafdf18603fb21ecfea50d44f00be68c89af0ed69e5aed",
-      "original_file": "Assets/GameStyles/doubao/killconfirm/textures/2kill.png"
+      "original_file": "Assets/GameStyles/doubao/killconfirm/textures/2kill.png",
+      "preset_id": "preset:doubao"
     },
     {
       "id": "icon:doubao__killconfirm__textures__3kill.png",
@@ -998,7 +1012,8 @@
       "file": "icons/doubao__killconfirm__textures__3kill.png",
       "atlas": false,
       "sha256": "8f7c6cc9ac335c71ef7562551e251a06c2ea1e86815cc9e16a2a01c516837fff",
-      "original_file": "Assets/GameStyles/doubao/killconfirm/textures/3kill.png"
+      "original_file": "Assets/GameStyles/doubao/killconfirm/textures/3kill.png",
+      "preset_id": "preset:doubao"
     },
     {
       "id": "icon:doubao__killconfirm__textures__4kill.png",
@@ -1008,7 +1023,8 @@
       "file": "icons/doubao__killconfirm__textures__4kill.png",
       "atlas": false,
       "sha256": "2ab4ac51c33b9e328d19b20c7e007d408ceafbdfd62ad42d1a6b71bf6b7709d8",
-      "original_file": "Assets/GameStyles/doubao/killconfirm/textures/4kill.png"
+      "original_file": "Assets/GameStyles/doubao/killconfirm/textures/4kill.png",
+      "preset_id": "preset:doubao"
     },
     {
       "id": "icon:doubao__killconfirm__textures__5kill.png",
@@ -1018,7 +1034,8 @@
       "file": "icons/doubao__killconfirm__textures__5kill.png",
       "atlas": false,
       "sha256": "e5232e4e8e97cf39f12a56843b8eba206de03d8bfcff1e24fb32626008d01a74",
-      "original_file": "Assets/GameStyles/doubao/killconfirm/textures/5kill.png"
+      "original_file": "Assets/GameStyles/doubao/killconfirm/textures/5kill.png",
+      "preset_id": "preset:doubao"
     },
     {
       "id": "icon:doubao__killconfirm__textures__flash.png",
@@ -1028,7 +1045,8 @@
       "file": "icons/doubao__killconfirm__textures__flash.png",
       "atlas": false,
       "sha256": "1ebafa5eba1a05daf34df8c2e3d41a087b45dbb9a16baf88dcfe9c1adb560f6d",
-      "original_file": "Assets/GameStyles/doubao/killconfirm/textures/flash.png"
+      "original_file": "Assets/GameStyles/doubao/killconfirm/textures/flash.png",
+      "preset_id": "preset:doubao"
     },
     {
       "id": "icon:modernwarfare2019__killconfirm__textures__crosshair.png",
@@ -1058,7 +1076,8 @@
       "file": "icons/modernwarfare2019__killconfirm__textures__killcon.png",
       "atlas": false,
       "sha256": "4dca18b87daa67459eb3c70e5c0bd33ef910ae9840e6e691b7e737fc96384113",
-      "original_file": "Assets/GameStyles/modernwarfare2019/killconfirm/textures/killcon.png"
+      "original_file": "Assets/GameStyles/modernwarfare2019/killconfirm/textures/killcon.png",
+      "preset_id": "preset:modernwarfare2019"
     },
     {
       "id": "icon:modernwarfare2019__killconfirm__textures__pack_head.png",
@@ -1088,7 +1107,8 @@
       "file": "icons/overwatch__killconfirm__textures__kill_effect_sheet.png",
       "atlas": false,
       "sha256": "b3dadbe500088e5abaf7712502b7dd264d97f23ad2d49d4e814ab9051b97d4f2",
-      "original_file": "Assets/GameStyles/overwatch/killconfirm/textures/kill_effect_sheet.png"
+      "original_file": "Assets/GameStyles/overwatch/killconfirm/textures/kill_effect_sheet.png",
+      "preset_id": "preset:overwatch"
     },
     {
       "id": "icon:overwatch__killconfirm__textures__kill_icon_white.png",
@@ -1180,7 +1200,8 @@
       "file": "icons/valorant__killconfirm___native__shared__textures__Base_Badge_Dissolve.png",
       "atlas": false,
       "sha256": "80b5d66e15cb80c92ed5d2f8b6ed473cdc538b40b3e75cc9edd8e77ef2564e0f",
-      "original_file": "Assets/GameStyles/valorant/killconfirm/_native/shared/textures/Base_Badge_Dissolve.png"
+      "original_file": "Assets/GameStyles/valorant/killconfirm/_native/shared/textures/Base_Badge_Dissolve.png",
+      "preset_id": "preset:valorant"
     },
     {
       "id": "icon:valorant__killconfirm___native__shared__textures__Base_FrameBG.png",
@@ -1190,7 +1211,8 @@
       "file": "icons/valorant__killconfirm___native__shared__textures__Base_FrameBG.png",
       "atlas": false,
       "sha256": "04d1fcd5e58ae72064b64e3dfb686dbda896e371cf09dbc46de1389866ae3fd1",
-      "original_file": "Assets/GameStyles/valorant/killconfirm/_native/shared/textures/Base_FrameBG.png"
+      "original_file": "Assets/GameStyles/valorant/killconfirm/_native/shared/textures/Base_FrameBG.png",
+      "preset_id": "preset:valorant"
     },
     {
       "id": "icon:valorant__killconfirm___native__shared__textures__Base_FrameDissolve.png",
@@ -1200,7 +1222,8 @@
       "file": "icons/valorant__killconfirm___native__shared__textures__Base_FrameDissolve.png",
       "atlas": false,
       "sha256": "4c5661d3135ae3d7b7ab0387a6750e5540e744e05d2197dacdd4dac9fe743d7f",
-      "original_file": "Assets/GameStyles/valorant/killconfirm/_native/shared/textures/Base_FrameDissolve.png"
+      "original_file": "Assets/GameStyles/valorant/killconfirm/_native/shared/textures/Base_FrameDissolve.png",
+      "preset_id": "preset:valorant"
     },
     {
       "id": "icon:valorant__killconfirm___native__shared__textures__Base_headshot.png",
@@ -1211,7 +1234,8 @@
       "atlas": false,
       "sha256": "d1eb61b1ec77ac3d641367c709107c4b9ba3a2ddeae128e4256b3382a15943c4",
       "original_file": "Assets/GameStyles/valorant/killconfirm/_native/shared/textures/Base_headshot.png",
-      "audio_role": "headshot"
+      "audio_role": "headshot",
+      "preset_id": "preset:valorant"
     },
     {
       "id": "icon:valorant__killconfirm___native__shared__textures__Base_RingBG.png",
@@ -1221,7 +1245,8 @@
       "file": "icons/valorant__killconfirm___native__shared__textures__Base_RingBG.png",
       "atlas": false,
       "sha256": "4895174ffcaa372b55aa74b0fee84a12db48b8063c222fb1ef841b5720ed607c",
-      "original_file": "Assets/GameStyles/valorant/killconfirm/_native/shared/textures/Base_RingBG.png"
+      "original_file": "Assets/GameStyles/valorant/killconfirm/_native/shared/textures/Base_RingBG.png",
+      "preset_id": "preset:valorant"
     },
     {
       "id": "icon:valorant__killconfirm___native__shared__textures__BaseT1_FX.png",
@@ -1231,7 +1256,8 @@
       "file": "icons/valorant__killconfirm___native__shared__textures__BaseT1_FX.png",
       "atlas": true,
       "sha256": "32db5b7ea1664a47f3f162a6e5885c519c8c939ba148b7f2be6f1312c16fb3fd",
-      "original_file": "Assets/GameStyles/valorant/killconfirm/_native/shared/textures/BaseT1_FX.png"
+      "original_file": "Assets/GameStyles/valorant/killconfirm/_native/shared/textures/BaseT1_FX.png",
+      "preset_id": "preset:valorant"
     },
     {
       "id": "icon:valorant__killconfirm___native__shared__textures__BaseT2_FX.png",
@@ -1241,7 +1267,8 @@
       "file": "icons/valorant__killconfirm___native__shared__textures__BaseT2_FX.png",
       "atlas": true,
       "sha256": "82361cac8603a7b7a54397495143534b3f26a195e6e654417abfae012c57c026",
-      "original_file": "Assets/GameStyles/valorant/killconfirm/_native/shared/textures/BaseT2_FX.png"
+      "original_file": "Assets/GameStyles/valorant/killconfirm/_native/shared/textures/BaseT2_FX.png",
+      "preset_id": "preset:valorant"
     },
     {
       "id": "icon:valorant__killconfirm___native__shared__textures__BaseT3_FX.png",
@@ -1251,7 +1278,8 @@
       "file": "icons/valorant__killconfirm___native__shared__textures__BaseT3_FX.png",
       "atlas": true,
       "sha256": "799312b484bfbe88006971b6a623e553c34638780548251f997a890f8c3c885b",
-      "original_file": "Assets/GameStyles/valorant/killconfirm/_native/shared/textures/BaseT3_FX.png"
+      "original_file": "Assets/GameStyles/valorant/killconfirm/_native/shared/textures/BaseT3_FX.png",
+      "preset_id": "preset:valorant"
     },
     {
       "id": "icon:valorant__killconfirm___native__shared__textures__FB_HeroFlame.png",
@@ -1261,7 +1289,8 @@
       "file": "icons/valorant__killconfirm___native__shared__textures__FB_HeroFlame.png",
       "atlas": true,
       "sha256": "ce3ad4c68e44e0db0e566b000ecbe6f4069cabfb0e19c460bccf662452b48e3f",
-      "original_file": "Assets/GameStyles/valorant/killconfirm/_native/shared/textures/FB_HeroFlame.png"
+      "original_file": "Assets/GameStyles/valorant/killconfirm/_native/shared/textures/FB_HeroFlame.png",
+      "preset_id": "preset:valorant"
     },
     {
       "id": "icon:valorant__killconfirm___native__shared__textures__FB_Large_Sparks.png",
@@ -1271,7 +1300,8 @@
       "file": "icons/valorant__killconfirm___native__shared__textures__FB_Large_Sparks.png",
       "atlas": true,
       "sha256": "b4174726a81eda7938ca90b6d7c20dfc12ee83791695ca9762ee41ffad36e1eb",
-      "original_file": "Assets/GameStyles/valorant/killconfirm/_native/shared/textures/FB_Large_Sparks.png"
+      "original_file": "Assets/GameStyles/valorant/killconfirm/_native/shared/textures/FB_Large_Sparks.png",
+      "preset_id": "preset:valorant"
     },
     {
       "id": "icon:valorant__killconfirm___native__shared__textures__FB_X_Sparks.png",
@@ -1281,7 +1311,8 @@
       "file": "icons/valorant__killconfirm___native__shared__textures__FB_X_Sparks.png",
       "atlas": true,
       "sha256": "fd2ca8d213ebe205c6a7a3bf7b033f38687a222a92a9fd952a29848d92d2c2e5",
-      "original_file": "Assets/GameStyles/valorant/killconfirm/_native/shared/textures/FB_X_Sparks.png"
+      "original_file": "Assets/GameStyles/valorant/killconfirm/_native/shared/textures/FB_X_Sparks.png",
+      "preset_id": "preset:valorant"
     },
     {
       "id": "icon:valorant__killconfirm___native__shared__textures__T_Mask_Ramp_TopDown.png",
@@ -1291,7 +1322,8 @@
       "file": "icons/valorant__killconfirm___native__shared__textures__T_Mask_Ramp_TopDown.png",
       "atlas": false,
       "sha256": "8eba732c240ee5994deffc50511ec60a9216340f6243f16f2f1dd1b057b913aa",
-      "original_file": "Assets/GameStyles/valorant/killconfirm/_native/shared/textures/T_Mask_Ramp_TopDown.png"
+      "original_file": "Assets/GameStyles/valorant/killconfirm/_native/shared/textures/T_Mask_Ramp_TopDown.png",
+      "preset_id": "preset:valorant"
     },
     {
       "id": "icon:valorant__killconfirm___native__shared__textures__UI_Hud_Killbanner_VignetteFlat.png",
@@ -1301,7 +1333,8 @@
       "file": "icons/valorant__killconfirm___native__shared__textures__UI_Hud_Killbanner_VignetteFlat.png",
       "atlas": false,
       "sha256": "6147cd4e6180aa3b65256857ed0f51799a0be21fb13f92f4c2254f0f569c5d5d",
-      "original_file": "Assets/GameStyles/valorant/killconfirm/_native/shared/textures/UI_Hud_Killbanner_VignetteFlat.png"
+      "original_file": "Assets/GameStyles/valorant/killconfirm/_native/shared/textures/UI_Hud_Killbanner_VignetteFlat.png",
+      "preset_id": "preset:valorant"
     },
     {
       "id": "icon:valorant__killconfirm___native__themes__Base__textures__Base_Emblem.png",
@@ -1311,7 +1344,8 @@
       "file": "icons/valorant__killconfirm___native__themes__Base__textures__Base_Emblem.png",
       "atlas": false,
       "sha256": "3ab0aab29fb2b1d8d6d8212d1e6c4aa0259ab84154e0d0a0a45242ce84e7fdff",
-      "original_file": "Assets/GameStyles/valorant/killconfirm/_native/themes/Base/textures/Base_Emblem.png"
+      "original_file": "Assets/GameStyles/valorant/killconfirm/_native/themes/Base/textures/Base_Emblem.png",
+      "preset_id": "preset:valorant"
     },
     {
       "id": "icon:valorant__killconfirm___native__themes__Base__textures__Base_KillPip_Hover.png",
@@ -1321,7 +1355,8 @@
       "file": "icons/valorant__killconfirm___native__themes__Base__textures__Base_KillPip_Hover.png",
       "atlas": false,
       "sha256": "fba43ae96bd660e5ca4d50bd910ad4ee09218201deee89a90ad85be3f0c36ca2",
-      "original_file": "Assets/GameStyles/valorant/killconfirm/_native/themes/Base/textures/Base_KillPip_Hover.png"
+      "original_file": "Assets/GameStyles/valorant/killconfirm/_native/themes/Base/textures/Base_KillPip_Hover.png",
+      "preset_id": "preset:valorant"
     },
     {
       "id": "icon:valorant__killconfirm___native__themes__Base__textures__Base_KillPip_Up.png",
@@ -1331,7 +1366,8 @@
       "file": "icons/valorant__killconfirm___native__themes__Base__textures__Base_KillPip_Up.png",
       "atlas": false,
       "sha256": "63e6601d1fe7058de4cd51086810f4965b18ff9df7e84068273f1b4488512cbb",
-      "original_file": "Assets/GameStyles/valorant/killconfirm/_native/themes/Base/textures/Base_KillPip_Up.png"
+      "original_file": "Assets/GameStyles/valorant/killconfirm/_native/themes/Base/textures/Base_KillPip_Up.png",
+      "preset_id": "preset:valorant"
     },
     {
       "id": "audio:apex__apex__killsound.wav",
@@ -2336,7 +2372,8 @@
       "sha256": "4f9d183ad89bcd340099c8cb4e5a43de5b107f9f1f513fd4841a8fd24a9b4e21",
       "original_file": "Assets/GameStyles/apex/killconfirm/textures/hitmark.png",
       "native_effect": true,
-      "animation_type": "pop"
+      "animation_type": "pop",
+      "preset_id": "preset:apex"
     },
     {
       "id": "native:icon:battlefield1__killconfirm__textures__killicon_battlefield1_crit.png",
@@ -2360,7 +2397,8 @@
       "sha256": "873345af665b64feb8adaeeb20e96879e6dfa4995023a764904c8a2473410872",
       "original_file": "Assets/GameStyles/battlefield1/killconfirm/textures/killicon_battlefield1_default.png",
       "native_effect": true,
-      "animation_type": "pulse"
+      "animation_type": "pulse",
+      "preset_id": "preset:battlefield1"
     },
     {
       "id": "native:icon:battlefield1__killconfirm__textures__killicon_battlefield1_explosion.png",
@@ -2521,7 +2559,8 @@
       "sha256": "77a8f7bc13338b4f4f670e11df783ce78d51959def30cc53118bae4f908654d8",
       "original_file": "Assets/GameStyles/battlefield2042/killconfirm/textures/NormalSkull.png",
       "native_effect": true,
-      "animation_type": "pop"
+      "animation_type": "pop",
+      "preset_id": "preset:battlefield2042"
     },
     {
       "id": "native:icon:battlefield2042__killconfirm__textures__NormalSkullSprite.png",
@@ -2557,7 +2596,8 @@
       "sha256": "f2a209c79d7211df2b0f1b31d650c4235f5e5adc033eab646e1a3c56a6cbff07",
       "original_file": "Assets/GameStyles/battlefield4/killconfirm/textures/killicon_battlefield1_default.png",
       "native_effect": true,
-      "animation_type": "pulse"
+      "animation_type": "pulse",
+      "preset_id": "preset:battlefield4"
     },
     {
       "id": "native:icon:battlefield4__killconfirm__textures__killicon_battlefield1_headshot.png",
@@ -2595,7 +2635,8 @@
       "sha256": "9da3d934117b3b1b5f23b8e1c146899dae21f3664b9c35007e241324de763356",
       "original_file": "Assets/GameStyles/battlefield5/killconfirm/textures/killicon_battlefield5_default.png",
       "native_effect": true,
-      "animation_type": "pulse"
+      "animation_type": "pulse",
+      "preset_id": "preset:battlefield5"
     },
     {
       "id": "native:icon:battlefield5__killconfirm__textures__killicon_battlefield5_headshot.png",
@@ -2881,10 +2922,11 @@
       "name": "badge_multi1 · 原生动画",
       "file": "icons/crossfire__iconpacks__default__badge_multi1__native.killfx",
       "atlas": false,
-      "sha256": "17cb32c0d47bf0cc17eb32d70e7aad73973a5f68ba6cc549c0b519e28fac24a5",
+      "sha256": "cbfa2835a3c38827959645c61ff770e33a5b1da0c596cab5a7bfeb7ec74cdb88",
       "original_file": "Assets/GameStyles/crossfire/iconpacks/default/badge_multi1.png",
       "native_effect": true,
-      "animation_type": "pop"
+      "animation_type": "pop",
+      "preset_id": "preset:crossfire"
     },
     {
       "id": "native:icon:crossfire__iconpacks__default__badge_multi2.png",
@@ -2893,10 +2935,11 @@
       "name": "badge_multi2 · 原生动画",
       "file": "icons/crossfire__iconpacks__default__badge_multi2__native.killfx",
       "atlas": false,
-      "sha256": "60aa7ef8164ca399c2b1013c84edaab16a39783fe7c2424fbee31e4b81b87cba",
+      "sha256": "33cde4855e4cbed7ebe0dd5138ad30ebeed913afa785a065a6581dd680b10ff0",
       "original_file": "Assets/GameStyles/crossfire/iconpacks/default/badge_multi2.png",
       "native_effect": true,
-      "animation_type": "pop"
+      "animation_type": "pop",
+      "preset_id": "preset:crossfire"
     },
     {
       "id": "native:icon:crossfire__iconpacks__default__badge_multi3.png",
@@ -2905,10 +2948,11 @@
       "name": "badge_multi3 · 原生动画",
       "file": "icons/crossfire__iconpacks__default__badge_multi3__native.killfx",
       "atlas": false,
-      "sha256": "5b8399cfb956423666390e6834d4e0477e44c70d53d1e3a3cd6170fa7cffc285",
+      "sha256": "62232173305cdeacc407582934b2ae175a99014e82f6c8dca77c3e341d6323c8",
       "original_file": "Assets/GameStyles/crossfire/iconpacks/default/badge_multi3.png",
       "native_effect": true,
-      "animation_type": "pop"
+      "animation_type": "pop",
+      "preset_id": "preset:crossfire"
     },
     {
       "id": "native:icon:crossfire__iconpacks__default__badge_multi4.png",
@@ -2917,10 +2961,11 @@
       "name": "badge_multi4 · 原生动画",
       "file": "icons/crossfire__iconpacks__default__badge_multi4__native.killfx",
       "atlas": false,
-      "sha256": "b86e85086f055074d7b99a214b036fe3cd974becaa001c61df018acad6762f24",
+      "sha256": "548a1a9482b07f001db312a0bd4d412e9f1be9f3358c4e972ca057d4c2c1ac57",
       "original_file": "Assets/GameStyles/crossfire/iconpacks/default/badge_multi4.png",
       "native_effect": true,
-      "animation_type": "pop"
+      "animation_type": "pop",
+      "preset_id": "preset:crossfire"
     },
     {
       "id": "native:icon:crossfire__iconpacks__default__badge_multi5.png",
@@ -2929,10 +2974,11 @@
       "name": "badge_multi5 · 原生动画",
       "file": "icons/crossfire__iconpacks__default__badge_multi5__native.killfx",
       "atlas": false,
-      "sha256": "b4278c5827490809947aa424cc4780a083d3469e46b409fd4f527a1e7da55df3",
+      "sha256": "9fd8acff0746d72a8e2db421eef9418dc0e44d1124a097360f85b27f3241b57b",
       "original_file": "Assets/GameStyles/crossfire/iconpacks/default/badge_multi5.png",
       "native_effect": true,
-      "animation_type": "pop"
+      "animation_type": "pop",
+      "preset_id": "preset:crossfire"
     },
     {
       "id": "native:icon:crossfire__iconpacks__default__badge_multi6.png",
@@ -2941,10 +2987,11 @@
       "name": "badge_multi6 · 原生动画",
       "file": "icons/crossfire__iconpacks__default__badge_multi6__native.killfx",
       "atlas": false,
-      "sha256": "ce5f5eaffb74d23e1d893cadd47dd96e491e0fcf53bbd0edf17e695dc1b7e71a",
+      "sha256": "4c426322a12d55492667068d952198ce9145b2f66653b13f21119ccb278bf222",
       "original_file": "Assets/GameStyles/crossfire/iconpacks/default/badge_multi6.png",
       "native_effect": true,
-      "animation_type": "pop"
+      "animation_type": "pop",
+      "preset_id": "preset:crossfire"
     },
     {
       "id": "native:icon:crossfire__iconpacks__default__badge_scout1.png",
@@ -3157,10 +3204,11 @@
       "name": "1 · 原生动画",
       "file": "icons/custommodule__iconpacks__custommodule__1__native.killfx",
       "atlas": false,
-      "sha256": "ab5fa8526ff86fe84502b9c934378a06f7a7c9d274768aedc14a6254437bb73f",
+      "sha256": "48c7ba183cf0074dc2e3009ffae61465378ec1e15fd06e936838468015a37b06",
       "original_file": "Assets/GameStyles/custommodule/iconpacks/custommodule/1.png",
       "native_effect": true,
-      "animation_type": "pop"
+      "animation_type": "pop",
+      "preset_id": "preset:custommodule"
     },
     {
       "id": "native:icon:custommodule__iconpacks__custommodule__2.png",
@@ -3169,10 +3217,11 @@
       "name": "2 · 原生动画",
       "file": "icons/custommodule__iconpacks__custommodule__2__native.killfx",
       "atlas": false,
-      "sha256": "183fe90df6058274e8a0410196781c7599c0455ac2a6e2fe6ce5ec5b7e438fe8",
+      "sha256": "05effa22e838f8befaf3404db3a523c05179192b3c8faeace743022ed7070a6b",
       "original_file": "Assets/GameStyles/custommodule/iconpacks/custommodule/2.png",
       "native_effect": true,
-      "animation_type": "pop"
+      "animation_type": "pop",
+      "preset_id": "preset:custommodule"
     },
     {
       "id": "native:icon:custommodule__iconpacks__custommodule__3.png",
@@ -3181,10 +3230,11 @@
       "name": "3 · 原生动画",
       "file": "icons/custommodule__iconpacks__custommodule__3__native.killfx",
       "atlas": false,
-      "sha256": "db53fc2d2f9cde3f208cb32de38e5c9411d1bb34d7ed23ce3386396c5edf5859",
+      "sha256": "9aacf992050154c54ca4f2331bc6484fa8cd48199948feb8b61c4fe689043769",
       "original_file": "Assets/GameStyles/custommodule/iconpacks/custommodule/3.png",
       "native_effect": true,
-      "animation_type": "pop"
+      "animation_type": "pop",
+      "preset_id": "preset:custommodule"
     },
     {
       "id": "native:icon:custommodule__iconpacks__custommodule__4.png",
@@ -3193,10 +3243,11 @@
       "name": "4 · 原生动画",
       "file": "icons/custommodule__iconpacks__custommodule__4__native.killfx",
       "atlas": false,
-      "sha256": "93be85d28fd5910bf0902b4c5242fa8a67faf624f4229f08282c77d9d505dcb5",
+      "sha256": "1d38af1917c3163b148a30642c0ba94c4e0afcda733a41e4a31d4d7c40a448c4",
       "original_file": "Assets/GameStyles/custommodule/iconpacks/custommodule/4.png",
       "native_effect": true,
-      "animation_type": "pop"
+      "animation_type": "pop",
+      "preset_id": "preset:custommodule"
     },
     {
       "id": "native:icon:custommodule__iconpacks__custommodule__5.png",
@@ -3205,10 +3256,11 @@
       "name": "5 · 原生动画",
       "file": "icons/custommodule__iconpacks__custommodule__5__native.killfx",
       "atlas": false,
-      "sha256": "bdaf69e94a2cd49140925791e4bbc781f304954c2105e123664da260a1641b8e",
+      "sha256": "bf51d420ddcb10221417f94c750974a37a2e86f2e0169aabb785dac767f45d6a",
       "original_file": "Assets/GameStyles/custommodule/iconpacks/custommodule/5.png",
       "native_effect": true,
-      "animation_type": "pop"
+      "animation_type": "pop",
+      "preset_id": "preset:custommodule"
     },
     {
       "id": "native:icon:custommodule__iconpacks__custommodule__pack_head.webp",
@@ -3244,7 +3296,8 @@
       "sha256": "5409425b6bdea771335218a63ce6b24c65187fbc0971b2b174e47416cffe63c7",
       "original_file": "Assets/GameStyles/dagoujiao/killconfirm/textures/common.png",
       "native_effect": true,
-      "animation_type": "pop"
+      "animation_type": "pop",
+      "preset_id": "preset:dagoujiao"
     },
     {
       "id": "native:icon:dagoujiao__killconfirm__textures__dog_pack.jpg",
@@ -3449,7 +3502,8 @@
       "sha256": "0cf54ffe2e3ee005d87fd40e25795e72545600da53c26562165c58917b534563",
       "original_file": "Assets/GameStyles/deltaforce/killconfirm/textures/killicon_df_default.png",
       "native_effect": true,
-      "animation_type": "pop"
+      "animation_type": "pop",
+      "preset_id": "preset:deltaforce"
     },
     {
       "id": "native:icon:deltaforce__killconfirm__textures__killicon_df_headshot.png",
@@ -3484,10 +3538,11 @@
       "name": "1kill · 原生动画",
       "file": "icons/doubao__killconfirm__textures__1kill__native.killfx",
       "atlas": false,
-      "sha256": "ac9b5c3f65b6e1fe45a5f1c66ce389c1a8c510047f5bdae1dad7077cd7a7ac45",
+      "sha256": "ce2adfe60e8c46402e915a55fb78e959ebdf21eb77eadd94060cc5fb08e77beb",
       "original_file": "Assets/GameStyles/doubao/killconfirm/textures/1kill.png",
       "native_effect": true,
-      "animation_type": "pop"
+      "animation_type": "pop",
+      "preset_id": "preset:doubao"
     },
     {
       "id": "native:icon:doubao__killconfirm__textures__2kill.png",
@@ -3496,10 +3551,11 @@
       "name": "2kill · 原生动画",
       "file": "icons/doubao__killconfirm__textures__2kill__native.killfx",
       "atlas": false,
-      "sha256": "a22c3a6b42c2843c6ce1e77f4655a4bb3fc73960cb55e734170aafbea2805aaa",
+      "sha256": "04655fef409bbe937cf87065a7c4a42963c4e2391a3c0c34c68a17c08a58e394",
       "original_file": "Assets/GameStyles/doubao/killconfirm/textures/2kill.png",
       "native_effect": true,
-      "animation_type": "pop"
+      "animation_type": "pop",
+      "preset_id": "preset:doubao"
     },
     {
       "id": "native:icon:doubao__killconfirm__textures__3kill.png",
@@ -3508,10 +3564,11 @@
       "name": "3kill · 原生动画",
       "file": "icons/doubao__killconfirm__textures__3kill__native.killfx",
       "atlas": false,
-      "sha256": "054206dba47c4bd9da09195381f942386bd03c684eea74a87e9ceafc31e88c18",
+      "sha256": "ee3aa99cfaa7b2f1e0bc38c9e263ab54ad9fa3b988fbf4ce909fe2f3d1126ba0",
       "original_file": "Assets/GameStyles/doubao/killconfirm/textures/3kill.png",
       "native_effect": true,
-      "animation_type": "pop"
+      "animation_type": "pop",
+      "preset_id": "preset:doubao"
     },
     {
       "id": "native:icon:doubao__killconfirm__textures__4kill.png",
@@ -3520,10 +3577,11 @@
       "name": "4kill · 原生动画",
       "file": "icons/doubao__killconfirm__textures__4kill__native.killfx",
       "atlas": false,
-      "sha256": "8e877f84f9d58b01b7486d9b3fa69672f0bd55df0469753f0c42197c0e92d1a2",
+      "sha256": "d6f59da391c207643c391f90a32293c763e1035f3454fbbbc40a13b5ccbf9faa",
       "original_file": "Assets/GameStyles/doubao/killconfirm/textures/4kill.png",
       "native_effect": true,
-      "animation_type": "pop"
+      "animation_type": "pop",
+      "preset_id": "preset:doubao"
     },
     {
       "id": "native:icon:doubao__killconfirm__textures__5kill.png",
@@ -3532,10 +3590,11 @@
       "name": "5kill · 原生动画",
       "file": "icons/doubao__killconfirm__textures__5kill__native.killfx",
       "atlas": false,
-      "sha256": "c616c69cd607c70abcd47cd624b3e625731377d5bb808e7d320dacfa8f5e96c4",
+      "sha256": "6b5adb2cab30a59af883101f589201582ea2f7d26f186a5d4554c8383b607e73",
       "original_file": "Assets/GameStyles/doubao/killconfirm/textures/5kill.png",
       "native_effect": true,
-      "animation_type": "pop"
+      "animation_type": "pop",
+      "preset_id": "preset:doubao"
     },
     {
       "id": "native:icon:doubao__killconfirm__textures__flash.png",
@@ -3547,7 +3606,8 @@
       "sha256": "8cf03f6db560545e20ebabe11c96a52a990c222f1d6daa60b2a751c84c51ac32",
       "original_file": "Assets/GameStyles/doubao/killconfirm/textures/flash.png",
       "native_effect": true,
-      "animation_type": "pop"
+      "animation_type": "pop",
+      "preset_id": "preset:doubao"
     },
     {
       "id": "native:icon:modernwarfare2019__killconfirm__textures__crosshair.png",
@@ -3583,7 +3643,8 @@
       "sha256": "392d2b122accf44e3c4d8a92544f5dae4544a59cdd09feae62507423e85e43b9",
       "original_file": "Assets/GameStyles/modernwarfare2019/killconfirm/textures/killcon.png",
       "native_effect": true,
-      "animation_type": "slide"
+      "animation_type": "slide",
+      "preset_id": "preset:modernwarfare2019"
     },
     {
       "id": "native:icon:modernwarfare2019__killconfirm__textures__pack_head.png",
@@ -3616,10 +3677,11 @@
       "name": "kill_effect_sheet · 原生动画",
       "file": "icons/overwatch__killconfirm__textures__kill_effect_sheet__native.killfx",
       "atlas": false,
-      "sha256": "45ef12a42ff82c348dcd441dcd26c7ac72a0f7e49127786348772c8df49b7d8a",
+      "sha256": "4fc2c0f3811d94161e4612738a4d39a192a35e187ebaf4ed921a986114bdc04d",
       "original_file": "Assets/GameStyles/overwatch/killconfirm/textures/kill_effect_sheet.png",
       "native_effect": true,
-      "animation_type": "pop"
+      "animation_type": "pop",
+      "preset_id": "preset:overwatch"
     },
     {
       "id": "native:icon:overwatch__killconfirm__textures__kill_icon_white.png",
@@ -3729,7 +3791,8 @@
       "sha256": "d45bb25bb805356576f0857e66a13e02f93e721b4c1f31f483794d8d3b93c93a",
       "original_file": "Assets/GameStyles/valorant/killconfirm/_native/shared/textures/Base_Badge_Dissolve.png",
       "native_effect": true,
-      "animation_type": "pulse"
+      "animation_type": "pulse",
+      "preset_id": "preset:valorant"
     },
     {
       "id": "native:icon:valorant__killconfirm___native__shared__textures__Base_FrameBG.png",
@@ -3741,7 +3804,8 @@
       "sha256": "5fe7d56427f4ba75233025f04bdf60b4da464d0192f447be5717a57262f0499f",
       "original_file": "Assets/GameStyles/valorant/killconfirm/_native/shared/textures/Base_FrameBG.png",
       "native_effect": true,
-      "animation_type": "pulse"
+      "animation_type": "pulse",
+      "preset_id": "preset:valorant"
     },
     {
       "id": "native:icon:valorant__killconfirm___native__shared__textures__Base_FrameDissolve.png",
@@ -3753,7 +3817,8 @@
       "sha256": "1683b9913094ed069534ccc556ce60fe112a6ef1e3b4e1c98c366e44c6024106",
       "original_file": "Assets/GameStyles/valorant/killconfirm/_native/shared/textures/Base_FrameDissolve.png",
       "native_effect": true,
-      "animation_type": "pulse"
+      "animation_type": "pulse",
+      "preset_id": "preset:valorant"
     },
     {
       "id": "native:icon:valorant__killconfirm___native__shared__textures__Base_headshot.png",
@@ -3766,7 +3831,8 @@
       "original_file": "Assets/GameStyles/valorant/killconfirm/_native/shared/textures/Base_headshot.png",
       "audio_role": "headshot",
       "native_effect": true,
-      "animation_type": "pulse"
+      "animation_type": "pulse",
+      "preset_id": "preset:valorant"
     },
     {
       "id": "native:icon:valorant__killconfirm___native__shared__textures__Base_RingBG.png",
@@ -3778,7 +3844,8 @@
       "sha256": "2a753a41456dcd5909fd8f7a145d26b1dbd853fd1c6ac042f9af47f55e7cef4a",
       "original_file": "Assets/GameStyles/valorant/killconfirm/_native/shared/textures/Base_RingBG.png",
       "native_effect": true,
-      "animation_type": "pulse"
+      "animation_type": "pulse",
+      "preset_id": "preset:valorant"
     },
     {
       "id": "native:icon:valorant__killconfirm___native__shared__textures__BaseT1_FX.png",
@@ -3790,7 +3857,8 @@
       "sha256": "ca8b5fa9dfe0e61939b00252a5a643c7705224d228a44b0f0d42a7368accd83f",
       "original_file": "Assets/GameStyles/valorant/killconfirm/_native/shared/textures/BaseT1_FX.png",
       "native_effect": true,
-      "animation_type": "pulse"
+      "animation_type": "pulse",
+      "preset_id": "preset:valorant"
     },
     {
       "id": "native:icon:valorant__killconfirm___native__shared__textures__BaseT2_FX.png",
@@ -3802,7 +3870,8 @@
       "sha256": "371d3e952463bdabba8edf65736a977dc4bfeec656e76f45008b30b8138fc3d6",
       "original_file": "Assets/GameStyles/valorant/killconfirm/_native/shared/textures/BaseT2_FX.png",
       "native_effect": true,
-      "animation_type": "pulse"
+      "animation_type": "pulse",
+      "preset_id": "preset:valorant"
     },
     {
       "id": "native:icon:valorant__killconfirm___native__shared__textures__BaseT3_FX.png",
@@ -3814,7 +3883,8 @@
       "sha256": "a81ebdfa6896951ecd738f0690a8436053c5b77eca2d785d2c099d23a7dcb41b",
       "original_file": "Assets/GameStyles/valorant/killconfirm/_native/shared/textures/BaseT3_FX.png",
       "native_effect": true,
-      "animation_type": "pulse"
+      "animation_type": "pulse",
+      "preset_id": "preset:valorant"
     },
     {
       "id": "native:icon:valorant__killconfirm___native__shared__textures__FB_HeroFlame.png",
@@ -3826,7 +3896,8 @@
       "sha256": "3bee68e853eb77b46457b12418f119a12cfdfc5e8549654557c157e102918fde",
       "original_file": "Assets/GameStyles/valorant/killconfirm/_native/shared/textures/FB_HeroFlame.png",
       "native_effect": true,
-      "animation_type": "pulse"
+      "animation_type": "pulse",
+      "preset_id": "preset:valorant"
     },
     {
       "id": "native:icon:valorant__killconfirm___native__shared__textures__FB_Large_Sparks.png",
@@ -3838,7 +3909,8 @@
       "sha256": "d8dde48e94fad9f18421c91e8dec357dcf8695edc886edf71a84bc82286f572c",
       "original_file": "Assets/GameStyles/valorant/killconfirm/_native/shared/textures/FB_Large_Sparks.png",
       "native_effect": true,
-      "animation_type": "pulse"
+      "animation_type": "pulse",
+      "preset_id": "preset:valorant"
     },
     {
       "id": "native:icon:valorant__killconfirm___native__shared__textures__FB_X_Sparks.png",
@@ -3850,7 +3922,8 @@
       "sha256": "6844a1f40f38bcccc2d64d38df611b13d2c3d916f4d3646e8ba7d6f97e9dc388",
       "original_file": "Assets/GameStyles/valorant/killconfirm/_native/shared/textures/FB_X_Sparks.png",
       "native_effect": true,
-      "animation_type": "pulse"
+      "animation_type": "pulse",
+      "preset_id": "preset:valorant"
     },
     {
       "id": "native:icon:valorant__killconfirm___native__shared__textures__T_Mask_Ramp_TopDown.png",
@@ -3862,7 +3935,8 @@
       "sha256": "18d7becea258253912481354d8803b1f504238d6f83191974999e54fdcbbb363",
       "original_file": "Assets/GameStyles/valorant/killconfirm/_native/shared/textures/T_Mask_Ramp_TopDown.png",
       "native_effect": true,
-      "animation_type": "pulse"
+      "animation_type": "pulse",
+      "preset_id": "preset:valorant"
     },
     {
       "id": "native:icon:valorant__killconfirm___native__shared__textures__UI_Hud_Killbanner_VignetteFlat.png",
@@ -3874,7 +3948,8 @@
       "sha256": "7e46adc689e68a124dc93f15df10ab2d6c896c7431cf03b91b2a913afcd05cee",
       "original_file": "Assets/GameStyles/valorant/killconfirm/_native/shared/textures/UI_Hud_Killbanner_VignetteFlat.png",
       "native_effect": true,
-      "animation_type": "pulse"
+      "animation_type": "pulse",
+      "preset_id": "preset:valorant"
     },
     {
       "id": "native:icon:valorant__killconfirm___native__themes__Base__textures__Base_Emblem.png",
@@ -3886,7 +3961,8 @@
       "sha256": "94a160c083dd9c47c5a3f1e644426c9077ac2bb78206d9a0021f9a3324185802",
       "original_file": "Assets/GameStyles/valorant/killconfirm/_native/themes/Base/textures/Base_Emblem.png",
       "native_effect": true,
-      "animation_type": "pulse"
+      "animation_type": "pulse",
+      "preset_id": "preset:valorant"
     },
     {
       "id": "native:icon:valorant__killconfirm___native__themes__Base__textures__Base_KillPip_Hover.png",
@@ -3898,7 +3974,8 @@
       "sha256": "34f9f7c96fa54cc10df836a8190c2f0acb7ead08da003daf863e483725913243",
       "original_file": "Assets/GameStyles/valorant/killconfirm/_native/themes/Base/textures/Base_KillPip_Hover.png",
       "native_effect": true,
-      "animation_type": "pulse"
+      "animation_type": "pulse",
+      "preset_id": "preset:valorant"
     },
     {
       "id": "native:icon:valorant__killconfirm___native__themes__Base__textures__Base_KillPip_Up.png",
@@ -3910,7 +3987,224 @@
       "sha256": "addbd24ed612a974696a567fe4813bda375697d13e532a6888098c8bd78d56e5",
       "original_file": "Assets/GameStyles/valorant/killconfirm/_native/themes/Base/textures/Base_KillPip_Up.png",
       "native_effect": true,
-      "animation_type": "pulse"
+      "animation_type": "pulse",
+      "preset_id": "preset:valorant"
+    },
+    {
+      "id": "composite:valorant:1",
+      "kind": "icon",
+      "style": "valorant",
+      "name": "完整效果 1 杀",
+      "file": "icons/valorant__complete__1.killfx",
+      "native_effect": true,
+      "preset_id": "preset:valorant",
+      "sha256": "9bfbf92df62753ba4522f07f8c038cdfc47ac7a1954bd8deb86c0cdba6371d41"
+    },
+    {
+      "id": "composite:valorant:2",
+      "kind": "icon",
+      "style": "valorant",
+      "name": "完整效果 2 杀",
+      "file": "icons/valorant__complete__2.killfx",
+      "native_effect": true,
+      "preset_id": "preset:valorant",
+      "sha256": "03e1b669194f4a760514a36b8325a8f6a089f0f306101989bbb7dd557b84485c"
+    },
+    {
+      "id": "composite:valorant:3",
+      "kind": "icon",
+      "style": "valorant",
+      "name": "完整效果 3 杀",
+      "file": "icons/valorant__complete__3.killfx",
+      "native_effect": true,
+      "preset_id": "preset:valorant",
+      "sha256": "f363b87c54b273dc989b03c10797d9cec39750424ffa500133e4776755521bce"
+    },
+    {
+      "id": "composite:valorant:4",
+      "kind": "icon",
+      "style": "valorant",
+      "name": "完整效果 4 杀",
+      "file": "icons/valorant__complete__4.killfx",
+      "native_effect": true,
+      "preset_id": "preset:valorant",
+      "sha256": "fb2e188f1c8bd363768c1acf9471975325e67afcaf531b9a34c33ade1e5acfb7"
+    },
+    {
+      "id": "composite:valorant:5",
+      "kind": "icon",
+      "style": "valorant",
+      "name": "完整效果 5 杀",
+      "file": "icons/valorant__complete__5.killfx",
+      "native_effect": true,
+      "preset_id": "preset:valorant",
+      "sha256": "576007857d54ec572d4884a0c11114964dd2a675272407b1942144f808a649f2"
+    },
+    {
+      "id": "composite:valorant:6",
+      "kind": "icon",
+      "style": "valorant",
+      "name": "完整效果 6 杀",
+      "file": "icons/valorant__complete__6.killfx",
+      "native_effect": true,
+      "preset_id": "preset:valorant",
+      "sha256": "ab5a8d2e084c1052a05dcc6f2906786282880742888f1b12add000f7aa43eae4"
+    }
+  ],
+  "presets": [
+    {
+      "id": "preset:apex",
+      "kind": "icon",
+      "style": "apex",
+      "name": "默认连杀套装",
+      "series": [
+        "native:icon:apex__killconfirm__textures__hitmark.png"
+      ],
+      "description": "各杀数共用此图标，音效随已有连杀档位切换。"
+    },
+    {
+      "id": "preset:battlefield1",
+      "kind": "icon",
+      "style": "battlefield1",
+      "name": "默认连杀套装",
+      "series": [
+        "native:icon:battlefield1__killconfirm__textures__killicon_battlefield1_default.png"
+      ],
+      "description": "各杀数共用此图标，音效随已有连杀档位切换。"
+    },
+    {
+      "id": "preset:battlefield4",
+      "kind": "icon",
+      "style": "battlefield4",
+      "name": "默认连杀套装",
+      "series": [
+        "native:icon:battlefield4__killconfirm__textures__killicon_battlefield1_default.png"
+      ],
+      "description": "各杀数共用此图标，音效随已有连杀档位切换。"
+    },
+    {
+      "id": "preset:battlefield5",
+      "kind": "icon",
+      "style": "battlefield5",
+      "name": "默认连杀套装",
+      "series": [
+        "native:icon:battlefield5__killconfirm__textures__killicon_battlefield5_default.png"
+      ],
+      "description": "各杀数共用此图标，音效随已有连杀档位切换。"
+    },
+    {
+      "id": "preset:battlefield2042",
+      "kind": "icon",
+      "style": "battlefield2042",
+      "name": "默认连杀套装",
+      "series": [
+        "native:icon:battlefield2042__killconfirm__textures__NormalSkull.png"
+      ],
+      "description": "各杀数共用此图标，音效随已有连杀档位切换。"
+    },
+    {
+      "id": "preset:deltaforce",
+      "kind": "icon",
+      "style": "deltaforce",
+      "name": "默认连杀套装",
+      "series": [
+        "native:icon:deltaforce__killconfirm__textures__killicon_df_default.png"
+      ],
+      "description": "各杀数共用此图标，音效随已有连杀档位切换。"
+    },
+    {
+      "id": "preset:modernwarfare2019",
+      "kind": "icon",
+      "style": "modernwarfare2019",
+      "name": "默认连杀套装",
+      "series": [
+        "native:icon:modernwarfare2019__killconfirm__textures__killcon.png"
+      ],
+      "description": "各杀数共用此图标，音效随已有连杀档位切换。"
+    },
+    {
+      "id": "preset:crossfire",
+      "kind": "icon",
+      "style": "crossfire",
+      "name": "原版一至六杀",
+      "series": [
+        "native:icon:crossfire__iconpacks__default__badge_multi1.png",
+        "native:icon:crossfire__iconpacks__default__badge_multi2.png",
+        "native:icon:crossfire__iconpacks__default__badge_multi3.png",
+        "native:icon:crossfire__iconpacks__default__badge_multi4.png",
+        "native:icon:crossfire__iconpacks__default__badge_multi5.png",
+        "native:icon:crossfire__iconpacks__default__badge_multi6.png"
+      ],
+      "description": "",
+      "sound_pack": "crossfire_swat_gr"
+    },
+    {
+      "id": "preset:doubao",
+      "kind": "icon",
+      "style": "doubao",
+      "name": "一至五杀",
+      "series": [
+        "native:icon:doubao__killconfirm__textures__1kill.png",
+        "native:icon:doubao__killconfirm__textures__2kill.png",
+        "native:icon:doubao__killconfirm__textures__3kill.png",
+        "native:icon:doubao__killconfirm__textures__4kill.png",
+        "native:icon:doubao__killconfirm__textures__5kill.png"
+      ],
+      "description": "",
+      "sound_pack": "doubao"
+    },
+    {
+      "id": "preset:custommodule",
+      "kind": "icon",
+      "style": "custommodule",
+      "name": "一至五杀动画序列",
+      "series": [
+        "native:icon:custommodule__iconpacks__custommodule__1.png",
+        "native:icon:custommodule__iconpacks__custommodule__2.png",
+        "native:icon:custommodule__iconpacks__custommodule__3.png",
+        "native:icon:custommodule__iconpacks__custommodule__4.png",
+        "native:icon:custommodule__iconpacks__custommodule__5.png"
+      ],
+      "description": "",
+      "sound_pack": "custommodule"
+    },
+    {
+      "id": "preset:overwatch",
+      "kind": "icon",
+      "style": "overwatch",
+      "name": "击杀确认动画",
+      "series": [
+        "native:icon:overwatch__killconfirm__textures__kill_effect_sheet.png"
+      ],
+      "description": "",
+      "sound_pack": "overwatch"
+    },
+    {
+      "id": "preset:dagoujiao",
+      "kind": "icon",
+      "style": "dagoujiao",
+      "name": "默认狗叫",
+      "series": [
+        "native:icon:dagoujiao__killconfirm__textures__common.png"
+      ],
+      "description": "",
+      "sound_pack": "dagoujiao"
+    },
+    {
+      "id": "preset:valorant",
+      "kind": "icon",
+      "style": "valorant",
+      "name": "基础一至六杀",
+      "series": [
+        "composite:valorant:1",
+        "composite:valorant:2",
+        "composite:valorant:3",
+        "composite:valorant:4",
+        "composite:valorant:5",
+        "composite:valorant:6"
+      ],
+      "sound_pack": "valorant_00000_base",
+      "description": "底框、徽章、粒子与连杀计数条组合；工具箱本地重绘。"
     }
   ]
 }

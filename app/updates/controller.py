@@ -168,9 +168,32 @@ class AutoUpdater(QObject):
             (self.cache/'pending.json').unlink(missing_ok=True)
             return False
 
+    def _local_test_build(self):
+        """An install-local opt-out protects an explicitly marked test build.
+
+        The marker is never shipped in release packages and stops applying as
+        soon as a different build is installed in the same directory.
+        """
+        if self.context is None:
+            return False
+        try:
+            marker = _no_links(self.context.root/'local-test-build.json')
+            manifest = _no_links(self.context.root/'update-manifest.json')
+            if marker.stat().st_size > 16384 or manifest.stat().st_size > 8*1024*1024:
+                return False
+            from .package import _parse_manifest
+            installed = _parse_manifest(manifest.read_bytes())
+            marker_data = _read_json(marker)
+            return isinstance(marker_data, dict) and marker_data.get('build_id') == installed['build_id']
+        except (OSError, ValueError, TypeError):
+            return False
+
     def _check(self):
         client = None
         try:
+            if self._local_test_build():
+                self._publish('local_test', version=self.version)
+                return
             if self.context:
                 _no_links(self.context.root)
                 _no_links(self.cache)
@@ -320,6 +343,8 @@ class AutoUpdater(QObject):
     def shutdown(self):
         # aboutToQuit only; hiding/minimizing to tray never calls this method.
         self.stop()
+        if self._local_test_build():
+            return
         with self._lock:
             plan = self._ready_plan
             if plan is None or self._launched:

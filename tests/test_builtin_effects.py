@@ -117,6 +117,34 @@ class BuiltinEffectTests(unittest.TestCase):
         self.assertEqual(result.frames[0].pixelColor(10, 10), Qt.red)
         self.assertEqual(result.frames[1].pixelColor(10, 10), Qt.blue)
 
+    def test_long_atlas_keeps_final_frame_instead_of_only_first_thirty_cells(self):
+        image = QImage(80, 50, QImage.Format_ARGB32); image.fill(Qt.red)
+        for x in range(70, 80):
+            for y in range(40, 50): image.setPixelColor(x, y, Qt.blue)
+        image.save(str(self.source))
+        result = self.ready(self.descriptor('atlas', columns=8, rows=5, frames=40), (20, 20))
+        self.assertLessEqual(len(result.frames), 30)
+        self.assertEqual(result.frames[-1].pixelColor(10, 10), Qt.blue)
+
+    def test_composition_places_layers_and_invalidates_when_a_secondary_image_changes(self):
+        secondary = self.root / 'icons/secondary.png'
+        image = QImage(10, 10, QImage.Format_ARGB32); image.fill(Qt.blue); image.save(str(secondary))
+        self.items.append(dict(id='secondary', kind='icon', file='icons/secondary.png'))
+        self.write_catalog()
+        data = {'version': 1, 'animation': {'type': 'layers', 'duration_ms': 500, 'fps': 10},
+                'layers': [{'image_id': 'source', 'rect': [0, 0, .5, 1]},
+                           {'image_id': 'secondary', 'rect': [.5, 0, .5, 1]}]}
+        effect = self.root/'icons/composition.killfx'; effect.write_text(json.dumps(data))
+        first = self.ready(effect, (40, 20))
+        self.assertIsNotNone(first)
+        self.assertEqual(first.frames[2].pixelColor(10, 10).red(), 255)
+        self.assertEqual(first.frames[2].pixelColor(30, 10).blue(), 255)
+        image.fill(Qt.green); image.save(str(secondary))
+        self.assertIsNone(self.cache.request(effect, (40, 20)))
+        second = self.ready(effect, (40, 20))
+        self.assertNotEqual(first.key, second.key)
+        self.assertEqual(second.frames[2].pixelColor(30, 10).green(), 255)
+
     def test_unknown_recursive_and_path_sources_are_rejected(self):
         for source in ('../secret.png', str(self.source), 'recursive'):
             self.items.append(dict(id='recursive', kind='icon', style='fixture', name='bad', file='icons/pop.killfx'))
