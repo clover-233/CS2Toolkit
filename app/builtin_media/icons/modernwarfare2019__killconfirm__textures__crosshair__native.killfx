@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "image_id": "icon:modernwarfare2019__killconfirm__textures__crosshair.png",
+  "animation": {
+    "type": "slide",
+    "duration_ms": 650,
+    "fps": 20
+  }
+}

@@ -1,0 +1,6 @@
+素材来源：Kill Confirm Overlay 5.0.0.0
+https://github.com/eachkinji/CS2KillConfirmOverlay/tree/v5.0.0.0
+保留来源项目 LICENSE，见 KILLCONFIRM-LICENSE.txt。
+游戏相关图标、音频、角色等资源归各自原权利人所有，项目提供的程序许可不代表其拥有所有游戏资源的版权。
+本地测试素材库保留原始图像与音频；工具箱原生动画由 CS2Toolkit 自行重建，不包含原程序渲染代码，也不代表完整复刻每套原有特效。
+原文件路径与 SHA-256 记录于 catalog.json，以便核对来源与版本。

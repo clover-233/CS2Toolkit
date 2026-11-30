@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "image_id": "icon:valorant__killconfirm___native__themes__Base__textures__Base_KillPip_Up.png",
+  "animation": {
+    "type": "pulse",
+    "duration_ms": 650,
+    "fps": 20
+  }
+}

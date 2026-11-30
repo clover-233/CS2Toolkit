@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "image_id": "icon:custommodule__iconpacks__custommodule__3.png",
+  "animation": {
+    "type": "pop",
+    "duration_ms": 650,
+    "fps": 20
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "image_id": "icon:doubao__killconfirm__textures__4kill.png",
+  "animation": {
+    "type": "pop",
+    "duration_ms": 650,
+    "fps": 20
+  }
+}

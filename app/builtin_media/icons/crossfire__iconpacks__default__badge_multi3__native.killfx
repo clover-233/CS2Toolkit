@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "image_id": "icon:crossfire__iconpacks__default__badge_multi3.png",
+  "animation": {
+    "type": "pop",
+    "duration_ms": 650,
+    "fps": 20
+  }
+}

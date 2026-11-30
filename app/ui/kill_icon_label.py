@@ -1,7 +1,9 @@
 """Static and animated kill artwork with a bounded decoder lifetime."""
-from PySide6.QtCore import Qt, Signal, Property, QTimer
+from PySide6.QtCore import Qt, Signal, Property, QTimer, QElapsedTimer
 from PySide6.QtGui import QMovie, QPixmap, QPainter
 from PySide6.QtWidgets import QLabel
+
+from app.logic.builtin_effects import effect_cache
 
 
 class KillIconLabel(QLabel):
@@ -11,6 +13,12 @@ class KillIconLabel(QLabel):
     def __init__(self, parent=None):
         super().__init__(parent)
         self._movie = None
+        self._effect = None
+        self._effect_frame = 0
+        self._effect_clock = QElapsedTimer()
+        self._effect_timer = QTimer(self)
+        self._effect_timer.setTimerType(Qt.PreciseTimer)
+        self._effect_timer.timeout.connect(self._advance_effect)
         self._media_opacity = 1.0
         self._gif_end_timer = QTimer(self)
         self._gif_limit_timer = QTimer(self)
@@ -26,7 +34,17 @@ class KillIconLabel(QLabel):
         self.clear_media()
         if not path:
             return False
-        if str(path).lower().endswith('.gif'):
+        if str(path).lower().endswith('.killfx'):
+            self._effect = effect_cache().request(path, self.size())
+            if self._effect is None:
+                # Prewarm is asynchronous: let the game's ordinary kill effect
+                # remain visible on this event. Never decode a sequence here.
+                return False
+            self._effect_frame = 0
+            self._effect_clock.start()
+            self._effect_timer.start(max(1, self._effect.duration_ms // len(self._effect.frames)))
+            self.update()
+        elif str(path).lower().endswith('.gif'):
             movie = QMovie(str(path), parent=self)
             # Decode on demand: large GIFs must not cache every frame in RAM.
             movie.setCacheMode(QMovie.CacheNone)
@@ -51,6 +69,23 @@ class KillIconLabel(QLabel):
             self.setPixmap(pixmap)
         return True
 
+    def prewarm_media(self, paths, size=None):
+        """Queue only selected .killfx assets; callable from the GUI thread."""
+        effect_cache().prewarm(paths, self.size() if size is None else size)
+
+    def _advance_effect(self):
+        effect = self._effect
+        if effect is None:
+            return
+        elapsed = self._effect_clock.elapsed()
+        if elapsed >= effect.duration_ms:
+            self.hide()
+            self.clear_media()
+            self.finished.emit()
+            return
+        self._effect_frame = min(len(effect.frames) - 1, elapsed * len(effect.frames) // effect.duration_ms)
+        self.update()
+
     def _stop_at_last_frame(self, frame):
         movie = self.sender()
         if movie is self._movie:
@@ -73,6 +108,9 @@ class KillIconLabel(QLabel):
             self.finished.emit()
 
     def clear_media(self):
+        self._effect_timer.stop()
+        self._effect = None
+        self._effect_frame = 0
         self._gif_end_timer.stop()
         self._gif_limit_timer.stop()
         movie, self._movie = self._movie, None
@@ -97,6 +135,11 @@ class KillIconLabel(QLabel):
     mediaOpacity = Property(float, _get_media_opacity, _set_media_opacity)
 
     def paintEvent(self, event):
+        if self._effect is not None:
+            painter = QPainter(self)
+            painter.setOpacity(self._media_opacity)
+            painter.drawImage(self.rect(), self._effect.frames[self._effect_frame])
+            return
         if self._media_opacity >= 1:
             super().paintEvent(event)
             return

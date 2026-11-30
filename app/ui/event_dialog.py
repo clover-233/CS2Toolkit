@@ -6,6 +6,8 @@ from qfluentwidgets import (
 )
 import os
 from .components import REALTIME_EVENT_ITEMS, REALTIME_EVENT_MAPPING, RETIRED_REALTIME_EVENTS
+from .builtin_media_dialog import BuiltinMediaDialog
+from .dialog_scrolling import fit_dialog_contents
 
 
 
@@ -21,7 +23,8 @@ class AddEventDialog(MessageBoxBase):
         self.viewLayout.addWidget(self.titleLabel)
 
         self._setup_ui()
-        self.widget.setMinimumWidth(500)
+        self.widget.setMinimumWidth(600)
+        self.contents_scroll = fit_dialog_contents(self)
         
         # Override the button texts from MessageBoxBase
         self.yesButton.setText('确定')
@@ -107,7 +110,7 @@ class AddEventDialog(MessageBoxBase):
         form_layout.addRow(self.weapon_name_label, self.weapon_name_input)
         
         # 连杀配置选项 (仅在击杀事件时显示)
-        self.advanced_checkbox = CheckBox("启用连杀音效配置 (分别为1杀到5杀设置不同音效)")
+        self.advanced_checkbox = CheckBox("启用连杀音效配置（可添加至 50 杀）")
         self.advanced_checkbox.stateChanged.connect(self._on_advanced_changed)
         self.advanced_checkbox.hide()
         form_layout.addRow(self.advanced_checkbox)
@@ -126,6 +129,9 @@ class AddEventDialog(MessageBoxBase):
         self.browse_sound_btn.clicked.connect(self._browse_sound_file)
         sound_layout.addWidget(self.sound_path_input)
         sound_layout.addWidget(self.browse_sound_btn)
+        self.builtin_sound_btn = PushButton('选择软件已有', self)
+        self.builtin_sound_btn.clicked.connect(lambda: self._choose_builtin_sound())
+        sound_layout.addWidget(self.builtin_sound_btn)
         basic_layout.addRow(BodyLabel("音效文件:"), sound_layout)
         
         # 音量控制
@@ -146,46 +152,14 @@ class AddEventDialog(MessageBoxBase):
         
         # 连杀配置容器
         self.advanced_container = QWidget()
-        advanced_layout = QFormLayout(self.advanced_container)
-        advanced_layout.setContentsMargins(0, 0, 0, 0)
+        self.advanced_layout = QFormLayout(self.advanced_container)
+        self.advanced_layout.setContentsMargins(0, 0, 0, 0)
         self.advanced_inputs = []
-        
         for i in range(1, 6):
-            row_widget = QWidget()
-            row_layout = QHBoxLayout(row_widget)
-            row_layout.setContentsMargins(0, 0, 0, 0)
-            
-            path_input = LineEdit()
-            path_input.setPlaceholderText(f"选择 {i}杀 音效")
-            path_input.setReadOnly(True)
-            
-            browse_btn = PushButton("浏览")
-            # 捕获循环变量
-            browse_btn.clicked.connect(lambda checked, idx=i-1: self._browse_advanced_sound(idx))
-            
-            vol_slider = Slider(Qt.Horizontal)
-            vol_slider.setRange(0, 100)
-            vol_slider.setValue(50)
-            vol_slider.setFixedWidth(100)
-            
-            vol_label = BodyLabel("50%")
-            vol_label.setFixedWidth(35)
-            
-            vol_slider.valueChanged.connect(lambda val, lbl=vol_label: lbl.setText(f"{val}%"))
-            
-            row_layout.addWidget(path_input, 1)
-            row_layout.addWidget(browse_btn)
-            row_layout.addWidget(BodyLabel("音量:"))
-            row_layout.addWidget(vol_slider)
-            row_layout.addWidget(vol_label)
-            
-            advanced_layout.addRow(BodyLabel(f"{i} 杀:"), row_widget)
-            
-            self.advanced_inputs.append({
-                "path_input": path_input,
-                "vol_slider": vol_slider,
-                "path": ""
-            })
+            self._append_sound_row()
+        self.add_kill_slot_btn = PushButton('添加下一杀配置', self)
+        self.add_kill_slot_btn.clicked.connect(self._add_sound_slot)
+        self.advanced_layout.addRow(self.add_kill_slot_btn)
             
         self.advanced_container.hide()
         form_layout.addRow(self.advanced_container)
@@ -202,6 +176,32 @@ class AddEventDialog(MessageBoxBase):
         self.event_type_combo.setCurrentIndex(1)  # 默认选择"全局击杀"
         self._on_event_type_changed(1)
         
+    def _append_sound_row(self):
+        index = len(self.advanced_inputs)
+        row = QWidget(self.advanced_container)
+        layout = QHBoxLayout(row); layout.setContentsMargins(0, 0, 0, 0)
+        path_input = LineEdit(row); path_input.setReadOnly(True)
+        path_input.setPlaceholderText(f'选择 {index+1} 杀音效')
+        browse = PushButton('浏览', row)
+        browse.clicked.connect(lambda checked=False, idx=index: self._browse_advanced_sound(idx))
+        builtin = PushButton('选择软件已有', row)
+        builtin.clicked.connect(lambda checked=False, idx=index: self._choose_builtin_sound(idx))
+        volume = Slider(Qt.Horizontal, row); volume.setRange(0, 100); volume.setValue(50); volume.setFixedWidth(100)
+        label = BodyLabel('50%', row); label.setFixedWidth(35)
+        volume.valueChanged.connect(lambda value, target=label: target.setText(f'{value}%'))
+        layout.addWidget(path_input, 1)
+        for widget in (browse, builtin, volume, label): layout.addWidget(widget)
+        if hasattr(self, 'add_kill_slot_btn'):
+            self.advanced_layout.insertRow(self.advanced_layout.rowCount()-1, BodyLabel(f'{index+1} 杀:', row), row)
+        else:
+            self.advanced_layout.addRow(BodyLabel(f'{index+1} 杀:', row), row)
+        self.advanced_inputs.append({'path_input': path_input, 'vol_slider': volume, 'path': ''})
+
+    def _add_sound_slot(self):
+        if len(self.advanced_inputs) < 50:
+            self._append_sound_row()
+        self.add_kill_slot_btn.setEnabled(len(self.advanced_inputs) < 50)
+
     def _on_advanced_changed(self, state):
         # 修正: qfluentwidgets.CheckBox 的 stateChanged 发出的 state 可能是 2 (Qt.CheckState.Checked) 或布尔值
         # 考虑到兼容性，我们可以直接检查 isChecked() 状态
@@ -309,6 +309,20 @@ class AddEventDialog(MessageBoxBase):
             self.sound_path = path
             self.sound_path_input.setText(os.path.basename(path))
             self.sound_path_input.setToolTip(path)
+
+    def _choose_builtin_sound(self, index=None):
+        dialog = BuiltinMediaDialog('audio', self)
+        if dialog.exec():
+            path = dialog.selected_path
+            if index is None:
+                self.sound_path = path
+                self.sound_path_input.setText(os.path.basename(path))
+                self.sound_path_input.setToolTip(path)
+            else:
+                self.advanced_inputs[index]['path'] = path
+                self.advanced_inputs[index]['path_input'].setText(os.path.basename(path))
+                self.advanced_inputs[index]['path_input'].setToolTip(path)
+        dialog.deleteLater()
     
     def _validate_and_accept(self):
         # 验证输入并接受对话框
@@ -422,6 +436,9 @@ class AddEventDialog(MessageBoxBase):
         self.advanced_checkbox.setChecked(is_advanced)
         if is_advanced:
             sounds_1_5 = config.get("sounds_1_5", [])
+            while len(self.advanced_inputs) < min(50, len(sounds_1_5)):
+                self._append_sound_row()
+            self.add_kill_slot_btn.setEnabled(len(self.advanced_inputs) < 50)
             for idx, sound_cfg in enumerate(sounds_1_5):
                 if idx < len(self.advanced_inputs):
                     path = sound_cfg.get("path", "")

@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "image_id": "icon:deltaforce__killconfirm__textures__killicon_df_capture.png",
+  "animation": {
+    "type": "pop",
+    "duration_ms": 650,
+    "fps": 20
+  }
+}

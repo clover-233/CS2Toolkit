@@ -2,6 +2,7 @@ import json
 import os
 from .sound_player import SoundPlayer
 from .killconfirm_bridge import owns_kills
+from .kill_effect_presets import builtin_audio_override
 
 class GSISoundHandler:
     
@@ -131,6 +132,13 @@ class GSISoundHandler:
         last_kills = last_match_stats.get('kills', 0)
 
         if current_kills > last_kills:
+            count = player_data.get('state', {}).get('round_kills', current_kills-last_kills)
+            builtin = builtin_audio_override(self.config_manager, count) if self.config_manager else None
+            if builtin is not None:
+                path, volume = builtin
+                if path:
+                    self.sound_player.play_sound(path, volume, channel='kill')
+                return
             # 获取当前武器信息
             current_weapon = None
             weapons = player_data.get('weapons', {})

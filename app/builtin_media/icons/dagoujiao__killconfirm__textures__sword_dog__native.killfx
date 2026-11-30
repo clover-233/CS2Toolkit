@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "image_id": "icon:dagoujiao__killconfirm__textures__sword_dog.jpg",
+  "animation": {
+    "type": "pop",
+    "duration_ms": 650,
+    "fps": 20
+  }
+}

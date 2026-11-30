@@ -21,6 +21,7 @@ from app.logic.music_box_controller import MusicBoxController
 from app.logic.flash_diagnostics import record
 from app.logic.browser_media_bridge import BrowserMediaBridge
 from app.logic.killconfirm_bridge import KillConfirmBridge, owns_kills
+from app.logic.builtin_effects import shutdown_effect_cache
 from app.logic.go_pet_manager import GoPetManager
 from app.logic.launch_manager import LaunchManager
 from app.updates.controller import AutoUpdater
@@ -72,6 +73,7 @@ class CS2Tool(FluentWindow):
         self.killconfirm_bridge.ownership_changed.connect(self._killconfirm_ownership_changed)
         self.killconfirm_bridge.binding_offered.connect(self._offer_killconfirm_binding)
         QApplication.instance().aboutToQuit.connect(self.killconfirm_bridge.close)
+        QApplication.instance().aboutToQuit.connect(shutdown_effect_cache)
         self._gsi_cfg_last_notice = None
         self.visual_handler = VisualHandler(self.config_manager)
         self.music_box = MusicBoxController(self.config_manager, self)

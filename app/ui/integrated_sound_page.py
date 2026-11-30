@@ -12,6 +12,7 @@ from qfluentwidgets import (
 )
 import os
 from ..logic.killconfirm_bridge import owns_kills
+from ..logic.kill_effect_presets import builtin_audio_override, set_scheme
 import time
 from .components import EventConfigWidget, RETIRED_REALTIME_EVENTS
 from .event_dialog import AddEventDialog
@@ -155,6 +156,8 @@ class IntegratedSoundPage(QWidget):
         if dialog.exec():
             config = dialog.get_config()
             if config:
+                if config.get('event') in ('kill', 'weapon_kill'):
+                    set_scheme(self.config_manager, 'custom')
                 # 保存新事件配置到config_manager
                 events = self.config_manager.config.get('gsi_events', [])
                 events.append(config)
@@ -210,6 +213,8 @@ class IntegratedSoundPage(QWidget):
         if dialog.exec():
             new_config = dialog.get_config()
             if new_config:
+                if new_config.get('event') in ('kill', 'weapon_kill'):
+                    set_scheme(self.config_manager, 'custom')
                 widget.set_config(new_config)
                 self.save_events()
 
@@ -893,6 +898,12 @@ class IntegratedSoundPage(QWidget):
         """播放击杀音效，支持高级连杀配置"""
         if owns_kills(self.config_manager):
             return True  # Handled externally; do not fall through to another local sound.
+        builtin = builtin_audio_override(self.config_manager, kill_count) if self.config_manager else None
+        if builtin is not None:
+            path, volume = builtin
+            if path:
+                self.sound_player.play_sound(path, volume, channel='kill')
+            return True
         played = False
 
         for config in self._runtime_events:
@@ -916,9 +927,8 @@ class IntegratedSoundPage(QWidget):
 
                     if config.get('is_advanced', False):
                         sounds_1_5 = config.get('sounds_1_5', [])
-                        # kill_count 是 1-5，对应索引 0-4
-                        # 如果超过5杀，继续播放5杀音效
-                        idx = min(kill_count - 1, 4)
+                        configured = [i for i, item in enumerate(sounds_1_5) if item.get('path')]
+                        idx = min(kill_count - 1, max(configured, default=0))
                         if idx >= 0 and idx < len(sounds_1_5):
                             adv_sound_path = sounds_1_5[idx].get('path')
                             if adv_sound_path and os.path.exists(adv_sound_path):

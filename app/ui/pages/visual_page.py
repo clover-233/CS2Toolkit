@@ -3,8 +3,13 @@ from ...logic.flash_background import flash_image_extensions
 from ...logic.kill_icon_config import apply_gif_size_default, gif_max_duration_ms, kill_icon_offsets
 from ..kill_icon_label import KillIconLabel
 from ..killconfirm_binding_dialog import KillConfirmBindingDialog
+from ..builtin_media_dialog import BuiltinMediaDialog
+from ..dialog_scrolling import fit_dialog_contents
+from ...logic.kill_effect_presets import (effective_kill_settings, select_builtin_icon,
+                                         set_scheme, set_kill_option)
 from PySide6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QLabel, QFileDialog, QColorDialog
 from PySide6.QtCore import Qt, QTimer, QSize, QPropertyAnimation, QSignalBlocker
+from shiboken6 import isValid
 from qfluentwidgets import (ScrollArea, SettingCardGroup, SettingCard,
                            PushSettingCard, PushButton, FluentIcon as FIF, LineEdit, MessageBoxBase, SubtitleLabel, BodyLabel, SwitchButton, Slider, InfoBar, DoubleSpinBox, ComboBox, SpinBox)
 
@@ -352,14 +357,23 @@ class KillIconDialog(MessageBoxBase):
         icons = self.visual_config.get('kill_icons_1_5', [])
         icons = icons if isinstance(icons, list) else []
         self.visual_config['kill_icons_1_5'] = [dict(icons[i]) if i < len(icons) and isinstance(icons[i], dict)
-                                               else {} for i in range(5)]
-        if apply_gif_size_default(self.visual_config):
+                                               else {} for i in range(max(5, min(50, len(icons))))]
+        if self.visual_config.get('kill_icon_scheme') != 'builtin' and apply_gif_size_default(self.visual_config):
             self.config_manager.set('visual', self.visual_config)
+        self.display_config = effective_kill_settings(self.visual_config)
         self._setup_ui()
 
     def _setup_ui(self):
         self.titleLabel = SubtitleLabel('配置击杀图标', self)
         self.viewLayout.addWidget(self.titleLabel)
+        scheme_layout = QHBoxLayout()
+        scheme_layout.addWidget(BodyLabel('当前方案:', self))
+        self.scheme_combo = ComboBox(self)
+        self.scheme_combo.addItems(['自定义', '内置方案（自动匹配音效）'])
+        self.scheme_combo.setCurrentIndex(1 if self.visual_config.get('kill_icon_scheme') == 'builtin' else 0)
+        self.scheme_combo.setToolTip('自定义配置单独保留；切换内置方案不会覆盖原有图标和音效。')
+        scheme_layout.addWidget(self.scheme_combo, 1)
+        self.viewLayout.addLayout(scheme_layout)
         self.binding_btn = PushButton('接入 / 管理 KillConfirm 5.0', self)
         self.binding_btn.clicked.connect(self._open_killconfirm_binding)
         self.viewLayout.addWidget(self.binding_btn)
@@ -374,7 +388,7 @@ class KillIconDialog(MessageBoxBase):
         auto_layout.addWidget(self.auto_bind_switch)
         self.viewLayout.addLayout(auto_layout)
 
-        self.is_advanced = self.visual_config.get('kill_icon_is_advanced', False)
+        self.is_advanced = self.display_config.get('kill_icon_is_advanced', False)
 
         # 基础设置
         self.basic_container = QWidget()
@@ -383,8 +397,9 @@ class KillIconDialog(MessageBoxBase):
 
         selection_layout = QHBoxLayout()
         selection_layout.addWidget(BodyLabel("全局图标路径:"))
-        path_val = self.visual_config.get('kill_icon_path', '')
-        self.path_label = BodyLabel(os.path.basename(path_val) if path_val else "未选择")
+        path_val = self.display_config.get('kill_icon_path', '')
+        self.path_label = BodyLabel(self._path_caption(path_val))
+        self.path_label.setToolTip(path_val)
         self.path_label.setStyleSheet("color: #666666;")
         selection_layout.addWidget(self.path_label, 1)
 
@@ -394,11 +409,14 @@ class KillIconDialog(MessageBoxBase):
         self.preview_btn = PushButton("预览", self)
         self.preview_btn.clicked.connect(lambda: self._preview_icon())
         selection_layout.addWidget(self.preview_btn)
+        self.builtin_btn = PushButton('选择软件已有', self)
+        self.builtin_btn.clicked.connect(lambda: self._choose_builtin_icon())
+        selection_layout.addWidget(self.builtin_btn)
         basic_layout.addLayout(selection_layout)
 
         # 高级设置开关
         adv_switch_layout = QHBoxLayout()
-        adv_switch_layout.addWidget(BodyLabel("启用 1-5 杀独立配置:"))
+        adv_switch_layout.addWidget(BodyLabel("启用连杀独立配置（可添加至 50 杀）:"))
         self.adv_switch = SwitchButton(self)
         self.adv_switch.setOnText("开")
         self.adv_switch.setOffText("关")
@@ -413,7 +431,7 @@ class KillIconDialog(MessageBoxBase):
         width_layout.addWidget(BodyLabel("图标宽度:"))
         self.width_slider = Slider(Qt.Horizontal, self)
         self.width_slider.setRange(50, 500)
-        self.width_slider.setValue(self.visual_config.get('kill_icon_width', 120))
+        self.width_slider.setValue(self.display_config.get('kill_icon_width', 120))
 
         self.width_value_label = BodyLabel(f"{self.width_slider.value()} px")
         self.width_slider.valueChanged.connect(self._on_width_changed)
@@ -427,7 +445,7 @@ class KillIconDialog(MessageBoxBase):
         height_layout.addWidget(BodyLabel("图标高度:"))
         self.height_slider = Slider(Qt.Horizontal, self)
         self.height_slider.setRange(50, 500)
-        self.height_slider.setValue(self.visual_config.get('kill_icon_height', 120))
+        self.height_slider.setValue(self.display_config.get('kill_icon_height', 120))
 
         self.height_value_label = BodyLabel(f"{self.height_slider.value()} px")
         self.height_slider.valueChanged.connect(self._on_height_changed)
@@ -436,7 +454,7 @@ class KillIconDialog(MessageBoxBase):
         height_layout.addWidget(self.height_value_label)
         basic_layout.addLayout(height_layout)
 
-        offset_x, offset_y = kill_icon_offsets(self.visual_config)
+        offset_x, offset_y = kill_icon_offsets(self.display_config)
         for axis, label, value, symbols in (('x', '水平位置:', offset_x, ('←', '→')),
                                             ('y', '垂直位置:', offset_y, ('↑', '↓'))):
             row = QHBoxLayout()
@@ -471,7 +489,7 @@ class KillIconDialog(MessageBoxBase):
         self.gif_duration_spin.setDecimals(1)
         self.gif_duration_spin.setSingleStep(.1)
         self.gif_duration_spin.setSuffix(" 秒")
-        self.gif_duration_spin.setValue(gif_max_duration_ms(self.visual_config)/1000)
+        self.gif_duration_spin.setValue(gif_max_duration_ms(self.display_config)/1000)
         self.gif_duration_spin.valueChanged.connect(self._on_gif_duration_changed)
         duration_layout.addWidget(self.gif_duration_spin, 1)
         basic_layout.addLayout(duration_layout)
@@ -480,28 +498,16 @@ class KillIconDialog(MessageBoxBase):
 
         # 高级设置容器
         self.adv_container = QWidget()
-        adv_layout = QVBoxLayout(self.adv_container)
-        adv_layout.setContentsMargins(0, 0, 0, 0)
-
+        self.adv_layout = QVBoxLayout(self.adv_container)
+        self.adv_layout.setContentsMargins(0, 0, 0, 0)
         self.adv_labels = []
-        icons_config = self.visual_config.get('kill_icons_1_5', [{} for _ in range(5)])
-
-        for i in range(5):
-            h_layout = QHBoxLayout()
-            h_layout.addWidget(BodyLabel(f"{i+1} 杀图标:"))
-            path_val = icons_config[i].get('path', '')
-            label = BodyLabel(os.path.basename(path_val) if path_val else "未选择")
-            label.setStyleSheet("color: #666666;")
-            self.adv_labels.append(label)
-            h_layout.addWidget(label, 1)
-
-            btn = PushButton("选择素材", self)
-            btn.clicked.connect(lambda checked=False, idx=i: self._browse_adv_image(idx))
-            h_layout.addWidget(btn)
-            preview_btn = PushButton("预览", self)
-            preview_btn.clicked.connect(lambda checked=False, idx=i: self._preview_icon(idx))
-            h_layout.addWidget(preview_btn)
-            adv_layout.addLayout(h_layout)
+        self._adv_rows = []
+        icons_config = self.display_config.get('kill_icons_1_5', [{} for _ in range(5)])
+        for i in range(max(5, min(50, len(icons_config)))):
+            self._append_icon_row(i, icons_config[i].get('path', '') if i < len(icons_config) else '')
+        self.add_kill_slot_btn = PushButton('添加下一杀配置', self)
+        self.add_kill_slot_btn.clicked.connect(self._add_kill_slot)
+        self.adv_layout.addWidget(self.add_kill_slot_btn)
 
         self.viewLayout.addWidget(self.adv_container)
 
@@ -521,7 +527,87 @@ class KillIconDialog(MessageBoxBase):
         self.preview_label.finished.connect(self._clear_preview)
 
         self._update_visibility()
-        self.widget.setMinimumWidth(450)
+        self.scheme_combo.currentIndexChanged.connect(self._scheme_changed)
+        self.widget.setMinimumWidth(600)
+        self.contents_scroll = fit_dialog_contents(self)
+
+    def _append_icon_row(self, index, path=''):
+        row = QWidget(self.adv_container)
+        layout = QHBoxLayout(row); layout.setContentsMargins(0, 0, 0, 0)
+        layout.addWidget(BodyLabel(f'{index+1} 杀图标:', row))
+        label = BodyLabel(self._path_caption(path), row); label.setToolTip(path)
+        layout.addWidget(label, 1)
+        choose = PushButton('选择素材', row)
+        choose.clicked.connect(lambda checked=False, idx=index: self._browse_adv_image(idx))
+        builtin = PushButton('选择软件已有', row)
+        builtin.clicked.connect(lambda checked=False, idx=index: self._choose_builtin_icon(idx))
+        preview = PushButton('预览', row)
+        preview.clicked.connect(lambda checked=False, idx=index: self._preview_icon(idx))
+        for button in (choose, builtin, preview): layout.addWidget(button)
+        if hasattr(self, 'add_kill_slot_btn'):
+            self.adv_layout.insertWidget(self.adv_layout.count()-1, row)
+        else:
+            self.adv_layout.addWidget(row)
+        self.adv_labels.append(label); self._adv_rows.append(row)
+
+    def _add_kill_slot(self):
+        active = effective_kill_settings(self.visual_config)
+        count = len(active.get('kill_icons_1_5', []))
+        if count >= 50:
+            return
+        if self.visual_config.get('kill_icon_scheme') == 'builtin':
+            builtin = self.visual_config.setdefault('kill_icon_builtin', {})
+            ids = list(builtin.get('icons_1_5', []))
+            ids += [None] * max(0, count-len(ids))
+            ids.append(None); builtin['icons_1_5'] = ids
+        else:
+            self.visual_config.setdefault('kill_icons_1_5', []).append({})
+        self.config_manager.set('visual', self.visual_config)
+        self._refresh_scheme_controls()
+
+    @staticmethod
+    def _path_caption(path):
+        name = os.path.basename(path) if path else '未选择'
+        return name if len(name) <= 24 else name[:21] + '…'
+
+    def _scheme_changed(self, index):
+        if index == 1 and not self.visual_config.get('kill_icon_builtin', {}).get('icon_id'):
+            self._choose_builtin_icon()
+        else:
+            set_scheme(self.config_manager, 'builtin' if index == 1 else 'custom')
+        self.visual_config = self.config_manager.get('visual', {})
+        self._refresh_scheme_controls()
+
+    def _refresh_scheme_controls(self):
+        self.display_config = effective_kill_settings(self.visual_config)
+        with QSignalBlocker(self.scheme_combo), QSignalBlocker(self.adv_switch), \
+                QSignalBlocker(self.width_slider), QSignalBlocker(self.height_slider), \
+                QSignalBlocker(self.x_spin), QSignalBlocker(self.y_spin), QSignalBlocker(self.gif_duration_spin):
+            self.scheme_combo.setCurrentIndex(1 if self.visual_config.get('kill_icon_scheme') == 'builtin' else 0)
+            self.is_advanced = bool(self.display_config.get('kill_icon_is_advanced', False))
+            self.adv_switch.setChecked(self.is_advanced)
+            self.width_slider.setValue(self.display_config.get('kill_icon_width', 120))
+            self.height_slider.setValue(self.display_config.get('kill_icon_height', 120))
+            self.x_spin.setValue(kill_icon_offsets(self.display_config)[0])
+            self.y_spin.setValue(kill_icon_offsets(self.display_config)[1])
+            self.gif_duration_spin.setValue(gif_max_duration_ms(self.display_config)/1000)
+        self.width_value_label.setText(f'{self.width_slider.value()} px')
+        self.height_value_label.setText(f'{self.height_slider.value()} px')
+        path = self.display_config.get('kill_icon_path', '')
+        self.path_label.setText(self._path_caption(path)); self.path_label.setToolTip(path)
+        icons = self.display_config.get('kill_icons_1_5', [])
+        while len(self.adv_labels) < min(50, max(5, len(icons))):
+            self._append_icon_row(len(self.adv_labels))
+        for index, label in enumerate(self.adv_labels):
+            self._adv_rows[index].setVisible(index < max(5, len(icons)))
+            path = icons[index].get('path', '') if index < len(icons) else ''
+            label.setText(self._path_caption(path)); label.setToolTip(path)
+        self._update_visibility()
+        self.add_kill_slot_btn.setEnabled(len(icons) < 50)
+        self._resize_preview()
+        paths = [icon.get('path', '') for icon in icons] if self.is_advanced else [self.display_config.get('kill_icon_path', '')]
+        paths = [path for path in paths if str(path).endswith('.killfx')][:1]
+        self.preview_label.prewarm_media(paths, QSize(self.width_slider.value(), self.height_slider.value()))
 
     def _update_visibility(self):
         if self.is_advanced:
@@ -544,52 +630,71 @@ class KillIconDialog(MessageBoxBase):
 
     def _on_advanced_toggled(self, checked):
         self.is_advanced = checked
-        self.visual_config['kill_icon_is_advanced'] = checked
+        set_kill_option(self.visual_config, 'kill_icon_is_advanced', checked)
         self._set_gif_default_size()
         self._update_visibility()
         self.config_manager.set('visual', self.visual_config)
 
     def _on_width_changed(self, value):
         self.width_value_label.setText(f"{value} px")
-        self.visual_config['kill_icon_width'] = value
-        self.visual_config['kill_icon_size_customized'] = True
+        set_kill_option(self.visual_config, 'kill_icon_width', value)
+        set_kill_option(self.visual_config, 'kill_icon_size_customized', True)
         self.config_manager.set('visual', self.visual_config)
         self._resize_preview()
 
     def _on_gif_duration_changed(self, value):
-        self.visual_config['kill_icon_gif_max_seconds'] = value
+        set_kill_option(self.visual_config, 'kill_icon_gif_max_seconds', value)
         self.config_manager.set('visual', self.visual_config)
 
     def _on_height_changed(self, value):
         self.height_value_label.setText(f"{value} px")
-        self.visual_config['kill_icon_height'] = value
-        self.visual_config['kill_icon_size_customized'] = True
+        set_kill_option(self.visual_config, 'kill_icon_height', value)
+        set_kill_option(self.visual_config, 'kill_icon_size_customized', True)
         self.config_manager.set('visual', self.visual_config)
         self._resize_preview()
 
     def _on_position_changed(self, axis, value):
-        self.visual_config['kill_icon_offset_' + axis] = value
+        set_kill_option(self.visual_config, 'kill_icon_offset_' + axis, value)
         self.config_manager.set('visual', self.visual_config)
 
     def _browse_basic_image(self):
         path, _ = QFileDialog.getOpenFileName(self, "选择击杀图标", "", "媒体文件 (*.png *.jpg *.jpeg *.bmp *.gif *.mp4 *.webm)")
         if path:
-            self.visual_config['kill_icon_path'] = path
-            self._set_gif_default_size(path)
-            self.path_label.setText(os.path.basename(path))
-            self.config_manager.set('visual', self.visual_config)
+            self._apply_icon(path)
 
     def _browse_adv_image(self, index):
         path, _ = QFileDialog.getOpenFileName(self, f"选择 {index+1} 杀图标", "", "媒体文件 (*.png *.jpg *.jpeg *.bmp *.gif *.mp4 *.webm)")
         if path:
+            self._apply_icon(path, index)
+
+    def _choose_builtin_icon(self, index=None):
+        dialog = BuiltinMediaDialog('icon', self)
+        if dialog.exec():
+            select_builtin_icon(self.config_manager, dialog.selected_entry, index)
+            self.visual_config = self.config_manager.get('visual', {})
+            self._refresh_scheme_controls()
+        dialog.deleteLater()
+
+    def _apply_icon(self, path, index=None):
+        self.visual_config['kill_icon_scheme'] = 'custom'
+        if index is None:
+            self.visual_config['kill_icon_path'] = path
+            self.path_label.setText(os.path.basename(path))
+        else:
             icons = self.visual_config.get('kill_icons_1_5', [{} for _ in range(5)])
+            icons = [dict(item) if isinstance(item, dict) else {} for item in icons]
+            icons += [{} for _ in range(max(0, index+1-len(icons)))]
             icons[index]['path'] = path
+            self.visual_config['kill_icon_is_advanced'] = True
             self.visual_config['kill_icons_1_5'] = icons
-            self._set_gif_default_size(path)
             self.adv_labels[index].setText(os.path.basename(path))
-            self.config_manager.set('visual', self.visual_config)
+        self._set_gif_default_size(path)
+        self.config_manager.set('visual', self.visual_config)
+        self._refresh_scheme_controls()
 
     def _set_gif_default_size(self, path=None):
+        if self.visual_config.get('kill_icon_scheme') == 'builtin':
+            return
         if apply_gif_size_default(self.visual_config, path):
             with QSignalBlocker(self.width_slider), QSignalBlocker(self.height_slider):
                 self.width_slider.setValue(320)
@@ -605,18 +710,28 @@ class KillIconDialog(MessageBoxBase):
 
     def _preview_icon(self, index=None):
         self._clear_preview()
-        path = (self.visual_config.get('kill_icon_path', '') if index is None
-                else self.visual_config['kill_icons_1_5'][index].get('path', ''))
+        visual = effective_kill_settings(self.visual_config)
+        path = (visual.get('kill_icon_path', '') if index is None
+                else visual['kill_icons_1_5'][index].get('path', ''))
         self._resize_preview()
-        if not self.preview_label.set_media(path, gif_max_duration_ms(self.visual_config)):
-            InfoBar.warning("无法预览", "请选择可读取的静态图片或 GIF；视频请在游戏内查看。", parent=self)
-            return
-        self.preview_label.mediaOpacity = 1.0
-        self.preview_label.show()
-        if self.preview_label.movie() is None:
-            self.preview_timer.start(3000)
+        generation = self._preview_generation
+        def attempt(number=0):
+            if not isValid(self) or generation != self._preview_generation:
+                return
+            if not self.preview_label.set_media(path, gif_max_duration_ms(visual)):
+                if str(path).endswith('.killfx') and number < 12:
+                    QTimer.singleShot(100, lambda: attempt(number+1))
+                else:
+                    InfoBar.warning('无法预览', '素材尚未准备好或无法读取；视频请在游戏内查看。', parent=self)
+                return
+            self.preview_label.mediaOpacity = 1.0
+            self.preview_label.show()
+            if self.preview_label.movie() is None:
+                self.preview_timer.start(3000)
+        attempt()
 
     def _clear_preview(self):
+        self._preview_generation = getattr(self, '_preview_generation', 0)+1
         self.preview_timer.stop()
         self.preview_fade.stop()
         self.preview_label.hide()
@@ -717,7 +832,7 @@ class VisualPage(ScrollArea):
         self.kill_icon_card = VisualSettingCard(
             icon=FIF.GAME,
             title="击杀图标显示",
-            content="在击杀敌人时，在屏幕下方显示击杀图标（支持1-5杀高阶配置）",
+            content="显示自定义或内置击杀效果，支持四向位置调整和最多 50 档连杀配置",
             parent=self.practical_group
         )
         self.kill_icon_card.switch_btn.setChecked(self.visual_config.get('kill_icon_enabled', False))

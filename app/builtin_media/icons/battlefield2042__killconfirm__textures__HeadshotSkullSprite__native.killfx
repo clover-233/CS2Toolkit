@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "image_id": "icon:battlefield2042__killconfirm__textures__HeadshotSkullSprite.png",
+  "animation": {
+    "type": "pop",
+    "duration_ms": 650,
+    "fps": 20
+  }
+}

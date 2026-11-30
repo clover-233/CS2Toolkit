@@ -22,6 +22,7 @@ from .flash_background import (PreFlashCache, compose_flash_image,
                                image_has_transparency, flash_image_extensions, draw_flash_artwork)
 from .flash_library import FlashPlaylist
 from .killconfirm_bridge import owns_kills
+from .kill_effect_presets import effective_kill_settings
 from ..ui.kill_icon_label import KillIconLabel
 from ..ui.mvp_banner import MvpBanner
 
@@ -781,7 +782,7 @@ class VisualHandler(QObject):
 
     def _update_config(self, force=False):
         config = self.config_manager.get('visual', {})
-        if apply_gif_size_default(config):
+        if config.get('kill_icon_scheme') != 'builtin' and apply_gif_size_default(config):
             self.config_manager.set('visual', config)
         signature = json.dumps(config, ensure_ascii=False, sort_keys=True)
         if not force and signature == self._visual_config_signature:
@@ -821,22 +822,45 @@ class VisualHandler(QObject):
         self.boss_key_delay = config.get('boss_key_delay', 0)
         self.boss_key_action = config.get('boss_key_action', 'none')
 
-        self.kill_icon_enabled = config.get('kill_icon_enabled', False)
-        self.kill_icon_is_advanced = config.get('kill_icon_is_advanced', False)
-        self.kill_icon_path = config.get('kill_icon_path', '')
-        self.kill_icons_1_5 = config.get('kill_icons_1_5', [{} for _ in range(5)])
-        self.overlay.kill_icon_width = config.get('kill_icon_width', 120)
-        self.overlay.kill_icon_height = config.get('kill_icon_height', 120)
-        self.overlay.kill_icon_offset_x, self.overlay.kill_icon_offset_y = kill_icon_offsets(config)
+        kill_config = effective_kill_settings(config)
+        self.kill_icon_enabled = kill_config.get('kill_icon_enabled', False)
+        self.kill_icon_is_advanced = kill_config.get('kill_icon_is_advanced', False)
+        self.kill_icon_path = kill_config.get('kill_icon_path', '')
+        self.kill_icons_1_5 = kill_config.get('kill_icons_1_5', [{} for _ in range(5)])
+        self.overlay.kill_icon_width = kill_config.get('kill_icon_width', 120)
+        self.overlay.kill_icon_height = kill_config.get('kill_icon_height', 120)
+        self.overlay.kill_icon_offset_x, self.overlay.kill_icon_offset_y = kill_icon_offsets(kill_config)
         self.overlay._layout_kill_media()
-        self.overlay.kill_icon_gif_max_ms = gif_max_duration_ms(config)
+        self.overlay.kill_icon_gif_max_ms = gif_max_duration_ms(kill_config)
+        self._prewarm_kill_effects()
         if (not self.visual_master_enabled or not self.flash_enabled) and self.is_flashed:
             self.is_flashed = False
             self.signals.update_flash.emit(0)
             self._restore_flash_audio_reduction()
 
+    def _prewarm_kill_effects(self, next_count=1):
+        if not self.visual_master_enabled or not self.kill_icon_enabled:
+            return
+        paths = [item.get('path', '') for item in self.kill_icons_1_5 if isinstance(item, dict)] \
+            if self.kill_icon_is_advanced else [self.kill_icon_path]
+        if self.kill_icon_is_advanced and paths:
+            paths = paths[min(max(0, next_count-1), len(paths)-1):]
+        # Warming farther slots can evict an already-ready immediate slot in a
+        # small LRU. Only prepare the next configured native effect here.
+        paths = list(dict.fromkeys(path for path in paths if str(path).endswith('.killfx')))[:1]
+        self.overlay.kill_icon_label.prewarm_media(paths,
+            (self.overlay.kill_icon_width, self.overlay.kill_icon_height))
+
     def process_gsi(self, game_state: dict):
         self._update_config()
+        focused = bool(getattr(self.overlay, '_game_focused', False))
+        if focused and not getattr(self, '_kill_effect_previous_focus', False):
+            self._prewarm_kill_effects(max(1, self._last_match_kills-self._round_start_kills+1))
+        self._kill_effect_previous_focus = focused
+        map_name = game_state.get('map', {}).get('name', '')
+        if map_name and map_name != getattr(self, '_kill_effect_map', ''):
+            self._kill_effect_map = map_name
+            self._prewarm_kill_effects()
         self.last_gsi_time = time.monotonic()
         self.last_flash_value = game_state.get('player', {}).get('state', {}).get('flashed')
         self.death_switch_guard.update(game_state)
@@ -926,6 +950,7 @@ class VisualHandler(QObject):
             self._kill_life_dead = False
             record('kill_icon_life_reset', baseline=baseline)
             self.overlay.hide_kill_icon()
+            self._prewarm_kill_effects()
 
         # 2. 死亡与复活处理
         round_info = game_state.get('round', {})
@@ -965,6 +990,7 @@ class VisualHandler(QObject):
         if (not is_observing and current_match_kills is not None
                 and phase == 'freezetime' and getattr(self, '_last_phase', '') != 'freezetime'):
             self._round_start_kills = current_match_kills
+            self._prewarm_kill_effects()
 
         # 4. 击杀图标处理
         external_kills = owns_kills(self.config_manager)
@@ -983,8 +1009,9 @@ class VisualHandler(QObject):
                 # 决定显示的图标
                 icon_to_show = ""
                 if self.kill_icon_is_advanced:
-                    idx = max(0, min(current_round_kills - 1, 4))
                     icons = self.kill_icons_1_5 if isinstance(self.kill_icons_1_5, list) else []
+                    configured = [i for i, value in enumerate(icons) if isinstance(value, dict) and value.get('path')]
+                    idx = max(0, min(current_round_kills - 1, max(configured, default=0)))
                     icon = icons[idx] if idx < len(icons) and isinstance(icons[idx], dict) else {}
                     icon_to_show = icon.get('path', '')
                     if not icon_to_show or not os.path.exists(icon_to_show):
@@ -995,6 +1022,7 @@ class VisualHandler(QObject):
                 if not external_kills and icon_to_show and os.path.exists(icon_to_show):
                     record('kill_icon_trigger', life_kills=current_round_kills)
                     self.signals.show_kill_icon.emit(icon_to_show)
+                self._prewarm_kill_effects(current_round_kills+1)
             elif current_match_kills < self._last_match_kills:
                 self._last_match_kills = current_match_kills
                 self._round_start_kills = current_match_kills

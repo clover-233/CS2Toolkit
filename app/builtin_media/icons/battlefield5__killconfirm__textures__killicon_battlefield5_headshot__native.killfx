@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "image_id": "icon:battlefield5__killconfirm__textures__killicon_battlefield5_headshot.png",
+  "animation": {
+    "type": "pulse",
+    "duration_ms": 650,
+    "fps": 20
+  }
+}
