@@ -20,6 +20,7 @@ from app.logic.visual_handler import VisualHandler
 from app.logic.music_box_controller import MusicBoxController
 from app.logic.flash_diagnostics import record
 from app.logic.browser_media_bridge import BrowserMediaBridge
+from app.logic.killconfirm_bridge import KillConfirmBridge, owns_kills
 from app.logic.go_pet_manager import GoPetManager
 from app.logic.launch_manager import LaunchManager
 from app.updates.controller import AutoUpdater
@@ -65,6 +66,12 @@ class CS2Tool(FluentWindow):
 
         self.animation_manager = AnimationManager(self)
         self.gsi_manager = GSIManager(config_manager=self.config_manager)
+        self.killconfirm_bridge = KillConfirmBridge(
+            self.config_manager, lambda: self.gsi_manager.current_port, self)
+        self.config_manager.killconfirm_bridge = self.killconfirm_bridge
+        self.killconfirm_bridge.ownership_changed.connect(self._killconfirm_ownership_changed)
+        self.killconfirm_bridge.binding_offered.connect(self._offer_killconfirm_binding)
+        QApplication.instance().aboutToQuit.connect(self.killconfirm_bridge.close)
         self._gsi_cfg_last_notice = None
         self.visual_handler = VisualHandler(self.config_manager)
         self.music_box = MusicBoxController(self.config_manager, self)
@@ -179,6 +186,27 @@ class CS2Tool(FluentWindow):
         super().resizeEvent(event)
         self.apply_custom_background()
 
+    def _killconfirm_ownership_changed(self, enabled):
+        if enabled:
+            self.visual_handler.overlay.clear_kill_icon()
+            self.integrated_sound_page.sound_player.stop_channel('kill')
+            self.gsi_manager.sound_handler.sound_player.stop_channel('kill')
+
+    def _offer_killconfirm_binding(self, message):
+        bar = InfoBar.info('发现 KillConfirm 5.0', message, parent=self, duration=-1)
+        from qfluentwidgets import PushButton
+        button = PushButton('打开绑定设置', bar)
+        bar.addWidget(button)
+
+        def open_settings():
+            bar.close()
+            from app.ui.killconfirm_binding_dialog import KillConfirmBindingDialog
+            dialog = KillConfirmBindingDialog(self.config_manager, self)
+            dialog.exec()
+            dialog.deleteLater()
+
+        button.clicked.connect(open_settings)
+
     def _deferred_startup_tasks(self):
         self.auto_detect_steam()
         self.auto_updater.start()
@@ -186,6 +214,7 @@ class CS2Tool(FluentWindow):
         # 启动 GSI Server（路径和配置生成已转移到 _perform_steam_detection 和 browse_steam 中处理）
         self.gsi_manager.start_server()
         self._repair_current_font_if_needed(silent=True)
+        self.killconfirm_bridge.start_watching()
 
         # 更新设置页的按钮状态
         if hasattr(self, 'setting_tab') and hasattr(self.setting_tab, 'gsi_toggle_btn'):

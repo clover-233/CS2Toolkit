@@ -101,3 +101,11 @@ class SoundPlayer:
             for player_info in self._players:
                 if not player_info['finished']:
                     player_info['audio_output'].setVolume(volume / 100.0)
+
+    def stop_channel(self, channel):
+        """Stop only the handed-over effects, leaving other audio untouched."""
+        for info in self._players:
+            if info.get('channel') == channel and not info['finished']:
+                info['player'].stop()
+                info['finished'] = True
+        self._cleanup_finished_players()

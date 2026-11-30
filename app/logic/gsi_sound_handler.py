@@ -1,6 +1,7 @@
 import json
 import os
 from .sound_player import SoundPlayer
+from .killconfirm_bridge import owns_kills
 
 class GSISoundHandler:
     
@@ -119,6 +120,8 @@ class GSISoundHandler:
 
     def _check_kill_events(self, gsi_data):
         """检查击杀事件"""
+        if owns_kills(self.config_manager):
+            return
         player_data = gsi_data.get('player', {})
         match_stats = player_data.get('match_stats', {})
         current_kills = match_stats.get('kills', 0)
@@ -191,7 +194,8 @@ class GSISoundHandler:
             return
             
         print(f"播放GSI音效: {sound_type} -> {sound_file}")
-        self.sound_player.play_sound(sound_path, self.volume)
+        channel = 'kill' if sound_type in ('kill', 'weapon_kill', 'knife_kill') else 'default'
+        self.sound_player.play_sound(sound_path, self.volume, channel=channel)
     
     def test_sound(self, sound_type):
         """测试播放指定类型的音效"""

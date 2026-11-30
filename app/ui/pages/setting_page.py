@@ -483,6 +483,9 @@ class SettingPage(ScrollArea):
                 self.parent_window.show_error("端口错误", "端口号必须在 1 到 65535 之间")
                 return
 
+            if mgr.is_port_reserved(new_port):
+                self.parent_window.show_error('端口冲突', '该端口已为 KillConfirm 保留，请使用其他端口。')
+                return
             mgr.current_port = new_port
             started = mgr.start_server()
             if not started:
@@ -513,6 +516,9 @@ class SettingPage(ScrollArea):
             self.parent_window.show_error("端口错误", "端口号必须在 1 到 65535 之间")
             return
 
+        if mgr.is_port_reserved(new_port):
+            self.parent_window.show_error('端口冲突', '该端口已为 KillConfirm 保留，请使用其他端口。')
+            return
         mgr.current_port = new_port
         success, msg = mgr.create_gsi_cfg()
         if success:

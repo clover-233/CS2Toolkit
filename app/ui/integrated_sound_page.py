@@ -11,6 +11,7 @@ from qfluentwidgets import (
     SwitchButton, ListWidget, PrimaryPushButton, SimpleCardWidget, MessageBox
 )
 import os
+from ..logic.killconfirm_bridge import owns_kills
 import time
 from .components import EventConfigWidget, RETIRED_REALTIME_EVENTS
 from .event_dialog import AddEventDialog
@@ -890,6 +891,8 @@ class IntegratedSoundPage(QWidget):
 
     def _play_kill_sound(self, event_type, weapon_name, kill_count):
         """播放击杀音效，支持高级连杀配置"""
+        if owns_kills(self.config_manager):
+            return True  # Handled externally; do not fall through to another local sound.
         played = False
 
         for config in self._runtime_events:

@@ -21,6 +21,7 @@ from .mvp_banner_layout import mvp_banner_rect, normalize_mvp_banner_layout
 from .flash_background import (PreFlashCache, compose_flash_image,
                                image_has_transparency, flash_image_extensions, draw_flash_artwork)
 from .flash_library import FlashPlaylist
+from .killconfirm_bridge import owns_kills
 from ..ui.kill_icon_label import KillIconLabel
 from ..ui.mvp_banner import MvpBanner
 
@@ -682,6 +683,19 @@ class OverlayWindow(QWidget):
         if not self.kill_video_widget.isHidden():
             self.kill_video_fade_out.start()
 
+    def clear_kill_icon(self):
+        """Immediately relinquish kill media, without the normal exit fade."""
+        self.kill_icon_timer.stop()
+        for animation in (self.kill_icon_fade_in, self.kill_icon_fade_out,
+                          self.kill_video_fade_in, self.kill_video_fade_out):
+            animation.stop()
+        self.kill_icon_label.hide()
+        self.kill_icon_label.clear_media()
+        self.kill_video_widget.hide()
+        self.kill_media_player.stop()
+        self.kill_media_player.setSource(QUrl())
+        self._check_hide()
+
     def _on_kill_icon_fade_out_finished(self):
         self.kill_icon_label.hide()
         self.kill_icon_label.clear_media()
@@ -951,7 +965,8 @@ class VisualHandler(QObject):
             self._round_start_kills = current_match_kills
 
         # 4. 击杀图标处理
-        if self.kill_icon_enabled and not is_observing and current_match_kills is not None:
+        external_kills = owns_kills(self.config_manager)
+        if (self.kill_icon_enabled or external_kills) and not is_observing and current_match_kills is not None:
 
             if self._last_match_kills == -1:
                 self._last_match_kills = current_match_kills
@@ -975,7 +990,7 @@ class VisualHandler(QObject):
                 else:
                     icon_to_show = self.kill_icon_path
 
-                if icon_to_show and os.path.exists(icon_to_show):
+                if not external_kills and icon_to_show and os.path.exists(icon_to_show):
                     record('kill_icon_trigger', life_kills=current_round_kills)
                     self.signals.show_kill_icon.emit(icon_to_show)
             elif current_match_kills < self._last_match_kills:

@@ -6,6 +6,7 @@ import tempfile
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from socketserver import ThreadingMixIn
 from .gsi_sound_handler import GSISoundHandler
+from .killconfirm_bridge import reserved_port
 
 class ReusableHTTPServer(ThreadingMixIn, HTTPServer):
     allow_reuse_address = True
@@ -118,6 +119,8 @@ class GSIManager:
 
     def create_gsi_cfg(self):
         self.last_cfg_action = 'error'
+        if self.is_port_reserved(self.current_port):
+            return False, '该端口已为绑定的 KillConfirm 保留，请为工具箱选择其他端口。'
         if not self.cs2_path or not os.path.isdir(self.cs2_path):
             return False, "CS2路径未设置或无效。"
         cfg_dir = os.path.join(self.cs2_path, "game", "csgo", "cfg")
@@ -188,7 +191,12 @@ class GSIManager:
         if self.sound_handler:
             self.sound_handler.test_sound(sound_type)
 
+    def is_port_reserved(self, port):
+        return reserved_port(self.config_manager) == port
+
     def _check_port_available(self, host, port):
+        if self.is_port_reserved(port):
+            return False
         # 检查端口是否可用
         try:
             with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
@@ -208,7 +216,7 @@ class GSIManager:
     def _server_target(self, host='127.0.0.1', port=3000):
         # 检查指定端口是否可用，如果不可用则自动寻找其他端口
         if not self._check_port_available(host, port):
-            print(f"端口 {port} 已被占用，正在寻找其他可用端口...")
+            print(f"端口 {port} 已被占用或为绑定工具保留，正在寻找其他可用端口...")
             available_port = self._find_available_port(host, port)
             if available_port is None:
                 self._is_starting = False

@@ -2,6 +2,7 @@ import os
 from ...logic.flash_background import flash_image_extensions
 from ...logic.kill_icon_config import apply_gif_size_default, gif_max_duration_ms
 from ..kill_icon_label import KillIconLabel
+from ..killconfirm_binding_dialog import KillConfirmBindingDialog
 from PySide6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QLabel, QFileDialog, QColorDialog
 from PySide6.QtCore import Qt, QTimer, QSize, QPropertyAnimation, QSignalBlocker
 from qfluentwidgets import (ScrollArea, SettingCardGroup, SettingCard,
@@ -359,6 +360,19 @@ class KillIconDialog(MessageBoxBase):
     def _setup_ui(self):
         self.titleLabel = SubtitleLabel('配置击杀图标', self)
         self.viewLayout.addWidget(self.titleLabel)
+        self.binding_btn = PushButton('接入 / 管理 KillConfirm 5.0', self)
+        self.binding_btn.clicked.connect(self._open_killconfirm_binding)
+        self.viewLayout.addWidget(self.binding_btn)
+        auto_layout = QHBoxLayout()
+        auto_layout.addWidget(BodyLabel('KillConfirm 启动时自动绑定', self))
+        self.auto_bind_switch = SwitchButton(self)
+        self.auto_bind_switch.setOnText('开')
+        self.auto_bind_switch.setOffText('关')
+        self.auto_bind_switch.setChecked(bool(self.config_manager.get('killconfirm_auto_bind', False)))
+        self.auto_bind_switch.checkedChanged.connect(self._auto_bind_changed)
+        auto_layout.addStretch()
+        auto_layout.addWidget(self.auto_bind_switch)
+        self.viewLayout.addLayout(auto_layout)
 
         self.is_advanced = self.visual_config.get('kill_icon_is_advanced', False)
 
@@ -500,6 +514,19 @@ class KillIconDialog(MessageBoxBase):
             self.adv_container.show()
         else:
             self.adv_container.hide()
+
+    def _open_killconfirm_binding(self):
+        dialog = KillConfirmBindingDialog(self.config_manager, self)
+        dialog.exec()
+        dialog.deleteLater()
+
+    def _auto_bind_changed(self, checked):
+        self.config_manager.set('killconfirm_auto_bind', bool(checked))
+        bridge = getattr(self.config_manager, 'killconfirm_bridge', None)
+        if not checked and bridge is not None:
+            bridge.cancel_auto_binding()
+        if checked and bridge is not None and bridge._process_running:
+            bridge.try_auto_bind()
 
     def _on_advanced_toggled(self, checked):
         self.is_advanced = checked
