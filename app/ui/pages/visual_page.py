@@ -5,7 +5,7 @@ from ..kill_icon_label import KillIconLabel
 from PySide6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QLabel, QFileDialog, QColorDialog
 from PySide6.QtCore import Qt, QTimer, QSize, QPropertyAnimation, QSignalBlocker
 from qfluentwidgets import (ScrollArea, SettingCardGroup, SettingCard,
-                           PushSettingCard, PushButton, FluentIcon as FIF, LineEdit, MessageBoxBase, SubtitleLabel, BodyLabel, SwitchButton, Slider, InfoBar, DoubleSpinBox)
+                           PushSettingCard, PushButton, FluentIcon as FIF, LineEdit, MessageBoxBase, SubtitleLabel, BodyLabel, SwitchButton, Slider, InfoBar, DoubleSpinBox, ComboBox)
 
 
 def _web_only_targets(config_manager, visual_config):
@@ -88,50 +88,17 @@ class VisualConfigDialog(MessageBoxBase):
 
     def _setup_ui(self):
         if self.dialog_type == 'flash':
-            self.titleLabel = SubtitleLabel('自定义闪光图片', self)
+            self.titleLabel = SubtitleLabel('闪光替换设置', self)
             self.viewLayout.addWidget(self.titleLabel)
-
-            # File selection
-            selection_layout = QHBoxLayout()
-            selection_layout.addWidget(BodyLabel("图片路径:"))
-
-            path_val = self.visual_config.get('flash_path', '')
-            self.path_label = BodyLabel(os.path.basename(path_val) if path_val else "未选择")
-            self.path_label.setStyleSheet("color: #666666;")
-            selection_layout.addWidget(self.path_label, 1)
-
-            self.select_btn = PushButton("选择图片", self)
-            self.select_btn.clicked.connect(self._browse_flash_image)
-            selection_layout.addWidget(self.select_btn)
-
-            self.select_dir_btn = PushButton("选择文件夹", self)
-            self.select_dir_btn.clicked.connect(self._browse_flash_dir)
-            selection_layout.addWidget(self.select_dir_btn)
-
-            self.viewLayout.addLayout(selection_layout)
 
             self.manage_images_btn = PushButton("管理闪光图片集", self)
             self.manage_images_btn.clicked.connect(self._open_flash_manager)
             self.viewLayout.addWidget(self.manage_images_btn)
 
-            # Scale mode selection
-            scale_layout = QHBoxLayout()
-            scale_layout.addWidget(BodyLabel("缩放模式:"))
-            from qfluentwidgets import ComboBox
-            self.scale_combo = ComboBox(self)
-            self.scale_combo.addItems(["拉伸拉满 (忽略比例)", "保持比例拉满 (可能裁剪)", "保持比例完整 (可能显示不全)"])
-
-            scale_val = self.visual_config.get('flash_scale_mode', 'stretch')
-            if scale_val == 'stretch':
-                idx = 0
-            elif scale_val == 'keep_aspect_crop':
-                idx = 1
-            else:
-                idx = 2
-            self.scale_combo.setCurrentIndex(idx)
-            self.scale_combo.currentIndexChanged.connect(self._on_flash_scale_changed)
-            scale_layout.addWidget(self.scale_combo, 1)
-            self.viewLayout.addLayout(scale_layout)
+            self.flash_collection_summary = BodyLabel(self)
+            self.flash_collection_summary.setWordWrap(True)
+            self.viewLayout.addWidget(self.flash_collection_summary)
+            self._refresh_flash_collection_summary()
 
             background_layout = QHBoxLayout()
             background_layout.addWidget(BodyLabel("半透明图片显示原画面:"))
@@ -200,7 +167,6 @@ class VisualConfigDialog(MessageBoxBase):
             # Scale mode selection
             scale_layout = QHBoxLayout()
             scale_layout.addWidget(BodyLabel("图片缩放模式:"))
-            from qfluentwidgets import ComboBox
             self.death_scale_combo = ComboBox(self)
             self.death_scale_combo.addItems(["拉伸拉满 (忽略比例)", "保持比例拉满 (可能裁剪)", "保持比例完整 (可能显示不全)"])
 
@@ -222,7 +188,7 @@ class VisualConfigDialog(MessageBoxBase):
 
             type_layout = QHBoxLayout()
             type_layout.addWidget(BodyLabel("打开类型:"))
-            from qfluentwidgets import SpinBox, ComboBox
+            from qfluentwidgets import SpinBox
             self.target_type_combo = ComboBox(self)
             self.target_type_combo.addItem("网页")
             type_layout.addWidget(self.target_type_combo, 1)
@@ -292,15 +258,6 @@ class VisualConfigDialog(MessageBoxBase):
         if bridge is not None:
             bridge.install(self)
 
-    def _browse_flash_image(self):
-        extensions = ' '.join('*' + ext for ext in sorted(flash_image_extensions()))
-        path, _ = QFileDialog.getOpenFileName(self, "选择图片", "", f"图片文件 ({extensions})")
-        if path:
-            self.visual_config['flash_path'] = path
-            self.visual_config.pop('flash_preset_id', None)
-            self.path_label.setText(os.path.basename(path))
-            self.config_manager.set('visual', self.visual_config)
-
     def _on_flash_background_changed(self, checked):
         self.visual_config['flash_freeze_background_enabled'] = checked
         self.config_manager.set('visual', self.visual_config)
@@ -309,13 +266,17 @@ class VisualConfigDialog(MessageBoxBase):
         self.visual_config['flash_capture_mode'] = 'compat' if index == 1 else 'low'
         self.config_manager.set('visual', self.visual_config)
 
-    def _browse_flash_dir(self):
-        path = QFileDialog.getExistingDirectory(self, "选择图片文件夹")
-        if path:
-            self.visual_config['flash_path'] = path
-            self.visual_config.pop('flash_preset_id', None)
-            self.path_label.setText(os.path.basename(path) + " (文件夹)")
-            self.config_manager.set('visual', self.visual_config)
+    def _refresh_flash_collection_summary(self):
+        visual = self.config_manager.get('visual', {})
+        preset = next((p for p in visual.get('flash_presets', [])
+                       if p.get('id') == visual.get('flash_preset_id')), None)
+        if preset is not None:
+            count = sum(bool(image.get('enabled', True)) for image in preset.get('images', []))
+            self.flash_collection_summary.setText(f"当前图片集：{preset.get('name', '未命名集')} · {count} 张已启用")
+        elif visual.get('flash_path'):
+            self.flash_collection_summary.setText('当前使用旧图片配置，打开管理面板即可整理为图片集。')
+        else:
+            self.flash_collection_summary.setText('在图片集管理中添加或拖入图片，并设置播放与缩放方式。')
 
     def _open_flash_manager(self):
         from ..flash_image_manager import FlashImageManagerDialog
@@ -327,6 +288,7 @@ class VisualConfigDialog(MessageBoxBase):
         dialog = FlashImageManagerDialog(self.config_manager, self.window(), preview if handler else None)
         dialog.exec()
         self.visual_config = self.config_manager.get('visual', {})
+        self._refresh_flash_collection_summary()
         if handler:
             if handler.overlay._preview_active:
                 handler.overlay.preview_timer.stop()
@@ -369,16 +331,6 @@ class VisualConfigDialog(MessageBoxBase):
     def _on_flash_audio_percent_changed(self, value):
         self.flash_audio_value.setText(f"{value}%")
         self.visual_config['flash_reduce_volume_percent'] = value
-        self.config_manager.set('visual', self.visual_config)
-
-    def _on_flash_scale_changed(self, index):
-        if index == 0:
-            val = 'stretch'
-        elif index == 1:
-            val = 'keep_aspect_crop'
-        else:
-            val = 'keep_aspect_fit'
-        self.visual_config['flash_scale_mode'] = val
         self.config_manager.set('visual', self.visual_config)
 
     def _on_death_scale_changed(self, index):
