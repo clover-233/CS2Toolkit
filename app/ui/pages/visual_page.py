@@ -110,6 +110,10 @@ class VisualConfigDialog(MessageBoxBase):
 
             self.viewLayout.addLayout(selection_layout)
 
+            self.manage_images_btn = PushButton("管理闪光图片集", self)
+            self.manage_images_btn.clicked.connect(self._open_flash_manager)
+            self.viewLayout.addWidget(self.manage_images_btn)
+
             # Scale mode selection
             scale_layout = QHBoxLayout()
             scale_layout.addWidget(BodyLabel("缩放模式:"))
@@ -293,6 +297,7 @@ class VisualConfigDialog(MessageBoxBase):
         path, _ = QFileDialog.getOpenFileName(self, "选择图片", "", f"图片文件 ({extensions})")
         if path:
             self.visual_config['flash_path'] = path
+            self.visual_config.pop('flash_preset_id', None)
             self.path_label.setText(os.path.basename(path))
             self.config_manager.set('visual', self.visual_config)
 
@@ -308,8 +313,25 @@ class VisualConfigDialog(MessageBoxBase):
         path = QFileDialog.getExistingDirectory(self, "选择图片文件夹")
         if path:
             self.visual_config['flash_path'] = path
+            self.visual_config.pop('flash_preset_id', None)
             self.path_label.setText(os.path.basename(path) + " (文件夹)")
             self.config_manager.set('visual', self.visual_config)
+
+    def _open_flash_manager(self):
+        from ..flash_image_manager import FlashImageManagerDialog
+        handler = getattr(self.window(), 'visual_handler', None)
+        def preview(path, scale):
+            if handler is None:
+                return
+            handler.overlay.preview_flash(path, scale)
+        dialog = FlashImageManagerDialog(self.config_manager, self.window(), preview if handler else None)
+        dialog.exec()
+        self.visual_config = self.config_manager.get('visual', {})
+        if handler:
+            if handler.overlay._preview_active:
+                handler.overlay.preview_timer.stop()
+                handler.overlay._finish_flash_preview()
+            handler._update_config(force=True)
 
     def _browse_death_media(self):
         path, _ = QFileDialog.getOpenFileName(self, "选择媒体文件", "", "媒体文件 (*.png *.jpg *.mp4 *.webm *.avi)")
@@ -764,8 +786,7 @@ class VisualPage(ScrollArea):
         else:
             dialog = VisualConfigDialog(self.config_manager, type, self)
         dialog.exec()
-        if type == 'boss_key':
-            self._update_ui_from_config()
+        self._update_ui_from_config()
 
     def _open_compatibility_settings(self):
         CompatibilityDialog(self.config_manager, self).exec()

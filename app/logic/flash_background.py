@@ -23,6 +23,25 @@ def image_has_transparency(image):
     return alpha.count(255) != len(alpha)
 
 
+def draw_flash_artwork(painter, artwork, size, scale_mode):
+    if artwork.isNull():
+        return
+    if scale_mode == 'tile':
+        # QBrush tiles in native pixels without allocating an image per tile.
+        from PySide6.QtGui import QBrush
+        painter.fillRect(0, 0, size.width(), size.height(), QBrush(artwork))
+    elif scale_mode == 'center':
+        painter.drawImage((size.width() - artwork.width()) // 2,
+                          (size.height() - artwork.height()) // 2, artwork)
+    elif scale_mode == 'stretch':
+        painter.drawImage(0, 0, artwork.scaled(size, Qt.IgnoreAspectRatio, Qt.SmoothTransformation))
+    else:
+        mode = Qt.KeepAspectRatioByExpanding if scale_mode == 'keep_aspect_crop' else Qt.KeepAspectRatio
+        scaled = artwork.scaled(size, mode, Qt.SmoothTransformation)
+        painter.drawImage((size.width() - scaled.width()) // 2,
+                          (size.height() - scaled.height()) // 2, scaled)
+
+
 def compose_flash_image(artwork, background, size, scale_mode='stretch'):
     """Flatten artwork over a frozen scene; transparent artwork stays unmodified."""
     if size.isEmpty():
@@ -34,15 +53,7 @@ def compose_flash_image(artwork, background, size, scale_mode='stretch'):
     painter = QPainter(result)
     if background is not None and not background.isNull():
         painter.drawImage(result.rect(), background)
-    if not artwork.isNull():
-        if scale_mode == 'stretch':
-            painter.drawImage(result.rect(), artwork)
-        else:
-            mode = (Qt.KeepAspectRatioByExpanding
-                    if scale_mode == 'keep_aspect_crop' else Qt.KeepAspectRatio)
-            scaled = artwork.scaled(size, mode, Qt.SmoothTransformation)
-            painter.drawImage((size.width() - scaled.width()) // 2,
-                              (size.height() - scaled.height()) // 2, scaled)
+    draw_flash_artwork(painter, artwork, size, scale_mode)
     painter.end()
     return result
 

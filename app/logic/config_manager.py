@@ -558,12 +558,18 @@ class ConfigManager:
                         visual[key] = _add_path(visual.get(key), category)
                 for icon in visual.get('kill_icons_1_5', []):
                     icon['path'] = _add_path(icon.get('path'), 'kill_icon')
+                for preset in visual.get('flash_presets', []):
+                    for image in preset.get('images', []):
+                        image['path'] = _add_path(image.get('path'), 'flash')
                 if any(selections[key] for key in VISUAL_SECTIONS):
                     export_data['visual'] = visual
                 else:
                     export_data.pop('visual', None)
                 if not all_visual:
                     export_data.pop('launch_use_vulkan', None)
+
+                if not selections.get('font'):
+                    export_data.pop('font_ui_scale', None)
 
                 # 6. go_pet
                 if selections.get("go_pet"):
@@ -692,6 +698,9 @@ class ConfigManager:
             visual = imported_config.get("visual", {})
             if "flash_path" in visual:
                 visual["flash_path"] = _resolve_path(visual.get("flash_path"))
+            for preset in visual.get('flash_presets', []):
+                for image in preset.get('images', []):
+                    image['path'] = _resolve_path(image.get('path'))
             if "death_media_path" in visual:
                 visual["death_media_path"] = _resolve_path(visual.get("death_media_path"))
             if "kill_icon_path" in visual:
@@ -741,7 +750,7 @@ class ConfigManager:
                 "theme": ["theme"],
                 "video": ["video_presets", "current_video", "current_video_path"],
                 "sound": ["sound_presets", "current_sound", "current_sound_path"],
-                "font": ["font_presets", "current_font", "current_font_path"],
+                "font": ["font_presets", "current_font", "current_font_path", "font_ui_scale"],
                 "gsi": ["gsi_events", "gsi_enabled"],
                 "go_pet": ["go_pet"],
             }
@@ -754,6 +763,9 @@ class ConfigManager:
             if any(selected[key] for key in VISUAL_SECTIONS):
                 all_visual = all(selected[key] for key in VISUAL_SECTIONS)
                 current_visual = dict(self.config.get('visual', {}))
+                incoming_visual = imported_config.get('visual', {})
+                if selected['visual_flash'] and 'flash_path' in incoming_visual and 'flash_preset_id' not in incoming_visual:
+                    current_visual.pop('flash_preset_id', None)
                 current_visual.update({key: value for key, value in imported_config.get('visual', {}).items()
                                        if selected.get(visual_section(key), all_visual)})
                 self.config['visual'] = current_visual

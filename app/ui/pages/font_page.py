@@ -1,7 +1,7 @@
 from PySide6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QMenu
 from PySide6.QtCore import Qt
 from qfluentwidgets import (SubtitleLabel, TitleLabel, BodyLabel, LineEdit, PushButton, 
-                           ListWidget, PrimaryPushButton, SimpleCardWidget)
+                           ListWidget, PrimaryPushButton, SimpleCardWidget, Slider, CaptionLabel)
 from ..styles import UIStyles
 
 
@@ -26,9 +26,9 @@ class FontPage(QWidget):
         file_layout.setContentsMargins(20, 20, 20, 20)
         file_layout.setSpacing(10)
 
-        file_layout.addWidget(SubtitleLabel("选择字体文件 (TTF格式)"))
+        file_layout.addWidget(SubtitleLabel("选择字体文件 (TTF / OTF / TTC)"))
         self.font_entry = LineEdit()
-        self.font_entry.setPlaceholderText("选择一个ttf格式的字体文件")
+        self.font_entry.setPlaceholderText("选择 TTF、OTF 或 TTC 字体文件")
         self.browse_font_btn = PushButton("选择字体文件")
         font_file_layout = QHBoxLayout()
         font_file_layout.addWidget(self.font_entry)
@@ -41,6 +41,17 @@ class FontPage(QWidget):
         self.font_filename_label.setStyleSheet("color: #666666;")
         file_layout.addWidget(self.font_name_label)
         file_layout.addWidget(self.font_filename_label)
+
+        scale_row = QHBoxLayout()
+        scale_row.addWidget(BodyLabel('字体大小缩放'))
+        self.scale_slider = Slider(Qt.Horizontal, self)
+        self.scale_slider.setRange(50, 150)
+        self.scale_slider.setValue(round(self.parent.config_manager.get('font_ui_scale', 1.0) * 100))
+        self.scale_value_label = CaptionLabel(f'{self.scale_slider.value()/100:.2f}×', self)
+        self.scale_slider.valueChanged.connect(lambda v: self.scale_value_label.setText(f'{v/100:.2f}×'))
+        scale_row.addWidget(self.scale_slider, 1)
+        scale_row.addWidget(self.scale_value_label)
+        file_layout.addLayout(scale_row)
 
         self.execute_font_btn = PrimaryPushButton("替换字体")
         file_layout.addWidget(self.execute_font_btn)

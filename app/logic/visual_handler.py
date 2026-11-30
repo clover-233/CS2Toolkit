@@ -7,7 +7,7 @@ import subprocess
 import time
 from PySide6.QtWidgets import QWidget, QLabel
 from PySide6.QtCore import Qt, QUrl, QTimer, Signal, QObject, QPropertyAnimation, QSize, QCoreApplication
-from PySide6.QtGui import QPixmap, QColor, QImage
+from PySide6.QtGui import QPixmap, QColor, QImage, QPainter
 from PySide6.QtMultimedia import QMediaPlayer, QAudioOutput
 from PySide6.QtMultimediaWidgets import QVideoWidget
 from .audio_session_controller import AudioSessionController
@@ -19,7 +19,8 @@ from .death_switch_guard import DeathSwitchGuard
 from .kill_icon_config import apply_gif_size_default, gif_max_duration_ms
 from .mvp_banner_layout import mvp_banner_rect, normalize_mvp_banner_layout
 from .flash_background import (PreFlashCache, compose_flash_image,
-                               image_has_transparency, flash_image_extensions)
+                               image_has_transparency, flash_image_extensions, draw_flash_artwork)
+from .flash_library import FlashPlaylist
 from ..ui.kill_icon_label import KillIconLabel
 from ..ui.mvp_banner import MvpBanner
 
@@ -128,6 +129,9 @@ class OverlayWindow(QWidget):
         self._flash_cached_source = ""
         self._flash_cached_pixmap = QPixmap()
         self._flash_display_pixmap = QPixmap()
+        self._flash_playlist = None
+        self._flash_collection_id = None
+        self._flash_preview_state = None
         self.death_media_path = ""
         self.death_scale_mode = "stretch"
 
@@ -316,7 +320,10 @@ class OverlayWindow(QWidget):
         changed = (
             path != self.flash_image_path
             or scale_mode != self.flash_scale_mode
+            or self._flash_playlist is not None
         )
+        self._flash_playlist = None
+        self._flash_collection_id = None
         self.flash_image_path = path
         self.flash_scale_mode = scale_mode
         if not changed:
@@ -337,6 +344,20 @@ class OverlayWindow(QWidget):
             self._flash_cached_pixmap = QPixmap(path)
 
         self._preload_flash_if_needed()
+
+    def set_flash_collection(self, preset):
+        if self._flash_playlist is None:
+            self._flash_playlist = FlashPlaylist()
+        changed = self._flash_playlist.configure(preset.get('images', []),
+            preset.get('play_mode', 'fixed'), preset.get('id'))
+        scale = preset.get('scale_mode', 'stretch')
+        changed = changed or scale != self.flash_scale_mode
+        self.flash_scale_mode = scale
+        self._flash_collection_id = preset.get('id')
+        self.flash_image_path = self._flash_playlist.current()
+        self._flash_folder_files = []
+        if changed:
+            self._preload_flash_if_needed()
 
     def set_death_media(self, path, scale_mode="stretch"):
         self.death_media_path = path
@@ -395,6 +416,10 @@ class OverlayWindow(QWidget):
 
     def _prepare_flash_pixmap(self):
         # 预加载随机图片到内存
+        if self._flash_playlist is not None:
+            path = self._flash_playlist.current()
+            self.flash_image_path = path
+            return path, QPixmap(path) if path else QPixmap()
         if self._flash_folder_files:
             chosen = random.choice(self._flash_folder_files)
             pixmap = QPixmap(chosen)
@@ -449,11 +474,29 @@ class OverlayWindow(QWidget):
             self.flash_label.setScaledContents(True)
             self.flash_label.setPixmap(pixmap)
         else:
-            self._set_label_pixmap_from_pixmap(self.flash_label, artwork, self.flash_scale_mode)
+            if self.flash_scale_mode in ('center', 'tile'):
+                frame = QImage(size, QImage.Format_ARGB32_Premultiplied)
+                frame.fill(Qt.transparent)
+                painter = QPainter(frame)
+                draw_flash_artwork(painter, artwork.toImage(), size, self.flash_scale_mode)
+                painter.end()
+                pixmap = QPixmap.fromImage(frame)
+                pixmap.setDevicePixelRatio(ratio)
+                self.flash_label.setScaledContents(True)
+                self.flash_label.setPixmap(pixmap)
+            else:
+                self._set_label_pixmap_from_pixmap(self.flash_label, artwork, self.flash_scale_mode)
 
-    def preview_flash(self):
+    def preview_flash(self, path=None, scale_mode=None):
+        if path is not None:
+            if self._flash_preview_state is None:
+                self._flash_preview_state = (self.flash_image_path, self.flash_scale_mode,
+                    self._flash_playlist, self._flash_collection_id,
+                    self._flash_folder_files, self._flash_cached_source, self._flash_cached_pixmap)
+            self.set_flash_image(path, scale_mode or self.flash_scale_mode)
         self._preload_flash_if_needed()
         if self._flash_display_pixmap.isNull():
+            self._restore_flash_preview_state()
             return False
         if self.flash_freeze_background_enabled and self._flash_has_alpha:
             if not self._preview_active:
@@ -478,9 +521,17 @@ class OverlayWindow(QWidget):
         self.flash_opacity_effect.setOpacity(0.0)
         self._frozen_background = None
         self.background_cache.resume()
+        self._restore_flash_preview_state()
         self._preload_flash_if_needed()
         self._update_geometry_to_game()
         self._check_game_focus()
+
+    def _restore_flash_preview_state(self):
+        if self._flash_preview_state is not None:
+            (self.flash_image_path, self.flash_scale_mode, self._flash_playlist,
+             self._flash_collection_id, self._flash_folder_files,
+             self._flash_cached_source, self._flash_cached_pixmap) = self._flash_preview_state
+            self._flash_preview_state = None
 
     def update_flash(self, flash_value):
         if not self.flash_image_path or not os.path.exists(self.flash_image_path):
@@ -536,6 +587,8 @@ class OverlayWindow(QWidget):
             self.flash_opacity_effect.setOpacity(0.0)
             self.flash_label.setPixmap(QPixmap()) # 释放闪光图内存
             self.flash_label.setStyleSheet("background: transparent;")
+            if self._flash_playlist is not None and not self._preview_active:
+                self._flash_playlist.advance()
             self._preload_flash_if_needed() # 淡出结束后立即为下一次闪光准备好资源
             self._check_hide()
             return
@@ -707,6 +760,7 @@ class VisualHandler(QObject):
         self._update_config(force=True)
 
     def _restore_flash_after_preview(self):
+        self._update_config(force=True)
         if self.is_flashed:
             self.overlay.update_flash(1)
 
@@ -727,10 +781,14 @@ class VisualHandler(QObject):
         self.flash_reduce_volume_percent = config.get('flash_reduce_volume_percent', 25)
         if not (self.visual_master_enabled and self.flash_enabled and self.flash_reduce_volume_enabled):
             self._restore_flash_audio_reduction()
-        self.overlay.set_flash_image(
-            self.flash_path,
-            self.flash_scale_mode
-        )
+        presets = config.get('flash_presets', [])
+        preset = next((p for p in presets if p.get('id') == config.get('flash_preset_id')), None)
+        if self.overlay._preview_active:
+            pass  # Leave the temporary preview intact until its timer finishes.
+        elif preset is not None:
+            self.overlay.set_flash_collection(preset)
+        else:
+            self.overlay.set_flash_image(self.flash_path, self.flash_scale_mode)
         self.overlay.set_flash_background_enabled(
             config.get('flash_freeze_background_enabled', True),
             self.visual_master_enabled and self.flash_enabled)
