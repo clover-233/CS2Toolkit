@@ -4,7 +4,6 @@ from qfluentwidgets import SegmentedWidget, TitleLabel
 from .video_page import VideoPage
 from .sound_page import SoundPage
 from .font_page import FontPage
-from .start_button_page import StartButtonPage
 
 class CustomizePage(QWidget):
     def __init__(self, parent=None):
@@ -25,7 +24,6 @@ class CustomizePage(QWidget):
         self.video_page = VideoPage(self.parent_window)
         self.sound_page = SoundPage(self.parent_window)
         self.font_page = FontPage(self.parent_window)
-        self.start_button_page = StartButtonPage(self.parent_window)
 
         # Remove titles from child pages to avoid duplicate titles
         # Since we use TitleLabel, we can just hide the first widget if it is a TitleLabel
@@ -37,7 +35,6 @@ class CustomizePage(QWidget):
                     first_item.hide()
 
         self.addSubInterface(self.video_page, 'videoInterface', '开屏动画')
-        self.addSubInterface(self.start_button_page, 'startButtonInterface', '开始按钮')
         self.addSubInterface(self.sound_page, 'soundInterface', '启动音效')
         self.addSubInterface(self.font_page, 'fontInterface', '全局字体')
 

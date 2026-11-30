@@ -109,33 +109,6 @@ class VideoReplacer:
             return {"success": False, "error": "无法获取视频目录"}
         return ResourceOriginals(Path(target_dir).parents[3], 'video').restore()
 
-    def replace_start_button(self, video_path):
-        """Replace the main-menu start-button video with independent originals."""
-        try:
-            self.validate_paths(video_path)
-            target = Path(self.get_target_directory()) / 'linemap.webm'
-            if not target.is_file():
-                raise ValueError('未找到 linemap.webm，请检查 CS2 安装路径或验证游戏完整性。')
-            if os.path.samefile(video_path, target):
-                raise ValueError('所选视频已经是游戏中的目标文件，请选择其他 WEBM 文件。')
-            if not Path(video_path).stat().st_size:
-                raise ValueError('所选视频为空文件。')
-            originals = ResourceOriginals(target.parents[4], 'start_button')
-            with originals.replacing([target]):
-                shutil.copy2(video_path, target)
-            return {'success': True, 'replaced_count': 1, 'filenames': ['linemap.webm']}
-        except Exception as error:
-            from .diagnostic_bundle import error_details
-            from .flash_diagnostics import record
-            record('start_button_replace_failed', **error_details(error))
-            return {'success': False, 'error': str(error)}
-
-    def restore_start_button(self):
-        target_dir = self.get_target_directory()
-        if not target_dir:
-            return {'success': False, 'error': '无法获取视频目录'}
-        return ResourceOriginals(Path(target_dir).parents[3], 'start_button').restore()
-
     def get_version_display_name(self, version_type):
         # 获取版本类型的显示名称
         version_names = {
