@@ -764,6 +764,11 @@ class ConfigManager:
                 all_visual = all(selected[key] for key in VISUAL_SECTIONS)
                 current_visual = dict(self.config.get('visual', {}))
                 incoming_visual = imported_config.get('visual', {})
+                if selected['visual_kill'] and 'kill_icon_bottom' in incoming_visual:
+                    from .kill_icon_config import kill_icon_offsets
+                    offset_x, offset_y = kill_icon_offsets(incoming_visual)
+                    incoming_visual['kill_icon_offset_x'] = offset_x
+                    incoming_visual['kill_icon_offset_y'] = offset_y
                 if selected['visual_flash'] and 'flash_path' in incoming_visual and 'flash_preset_id' not in incoming_visual:
                     current_visual.pop('flash_preset_id', None)
                 current_visual.update({key: value for key, value in imported_config.get('visual', {}).items()

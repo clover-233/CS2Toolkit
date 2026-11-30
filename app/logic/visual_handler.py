@@ -16,7 +16,7 @@ from .flash_diagnostics import record
 from .target_media_controller import (TargetMediaController, foreground_media_target,
                                       default_media_target, activate_media_window)
 from .death_switch_guard import DeathSwitchGuard
-from .kill_icon_config import apply_gif_size_default, gif_max_duration_ms
+from .kill_icon_config import apply_gif_size_default, gif_max_duration_ms, kill_icon_offsets, kill_icon_geometry
 from .mvp_banner_layout import mvp_banner_rect, normalize_mvp_banner_layout
 from .flash_background import (PreFlashCache, compose_flash_image,
                                image_has_transparency, flash_image_extensions, draw_flash_artwork)
@@ -103,7 +103,8 @@ class OverlayWindow(QWidget):
         self.kill_icon_label.finished.connect(self._on_kill_gif_finished)
         self.kill_icon_width = 120
         self.kill_icon_height = 120
-        self.kill_icon_bottom = 100
+        self.kill_icon_offset_x = 0
+        self.kill_icon_offset_y = 0
         self.kill_icon_gif_max_ms = 3000
 
         # 击杀图标视频控件（MP4/WEBM）
@@ -261,16 +262,16 @@ class OverlayWindow(QWidget):
         if not self.death_label.isHidden() and not self.death_media_path.lower().endswith(('.mp4', '.webm', '.avi')):
             self._update_label_pixmap(self.death_label, self.death_media_path, self.death_scale_mode)
 
-        # 击杀图标放在下方正中
-        icon_w = self.kill_icon_width
-        icon_h = self.kill_icon_height
-        icon_x = (self.width() - icon_w) // 2
-        icon_y = self.height() - icon_h - self.kill_icon_bottom
-        self.kill_icon_label.setGeometry(icon_x, icon_y, icon_w, icon_h)
-        self.kill_video_widget.setGeometry(icon_x, icon_y, icon_w, icon_h)
+        self._layout_kill_media()
 
         self._layout_mvp_banner()
         self._prepare_mvp_for_geometry()
+
+    def _layout_kill_media(self):
+        rect = kill_icon_geometry(self.width(), self.height(), self.kill_icon_width,
+                                  self.kill_icon_height, self.kill_icon_offset_x, self.kill_icon_offset_y)
+        self.kill_icon_label.setGeometry(*rect)
+        self.kill_video_widget.setGeometry(*rect)
 
     def prepare_mvp_banner(self, steamid, content, layout):
         if not steamid:
@@ -826,7 +827,8 @@ class VisualHandler(QObject):
         self.kill_icons_1_5 = config.get('kill_icons_1_5', [{} for _ in range(5)])
         self.overlay.kill_icon_width = config.get('kill_icon_width', 120)
         self.overlay.kill_icon_height = config.get('kill_icon_height', 120)
-        self.overlay.kill_icon_bottom = config.get('kill_icon_bottom', 100)
+        self.overlay.kill_icon_offset_x, self.overlay.kill_icon_offset_y = kill_icon_offsets(config)
+        self.overlay._layout_kill_media()
         self.overlay.kill_icon_gif_max_ms = gif_max_duration_ms(config)
         if (not self.visual_master_enabled or not self.flash_enabled) and self.is_flashed:
             self.is_flashed = False

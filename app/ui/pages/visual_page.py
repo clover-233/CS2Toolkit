@@ -1,12 +1,12 @@
 import os
 from ...logic.flash_background import flash_image_extensions
-from ...logic.kill_icon_config import apply_gif_size_default, gif_max_duration_ms
+from ...logic.kill_icon_config import apply_gif_size_default, gif_max_duration_ms, kill_icon_offsets
 from ..kill_icon_label import KillIconLabel
 from ..killconfirm_binding_dialog import KillConfirmBindingDialog
 from PySide6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QLabel, QFileDialog, QColorDialog
 from PySide6.QtCore import Qt, QTimer, QSize, QPropertyAnimation, QSignalBlocker
 from qfluentwidgets import (ScrollArea, SettingCardGroup, SettingCard,
-                           PushSettingCard, PushButton, FluentIcon as FIF, LineEdit, MessageBoxBase, SubtitleLabel, BodyLabel, SwitchButton, Slider, InfoBar, DoubleSpinBox, ComboBox)
+                           PushSettingCard, PushButton, FluentIcon as FIF, LineEdit, MessageBoxBase, SubtitleLabel, BodyLabel, SwitchButton, Slider, InfoBar, DoubleSpinBox, ComboBox, SpinBox)
 
 
 def _web_only_targets(config_manager, visual_config):
@@ -436,19 +436,33 @@ class KillIconDialog(MessageBoxBase):
         height_layout.addWidget(self.height_value_label)
         basic_layout.addLayout(height_layout)
 
-        # 图标底部偏移设置
-        bottom_layout = QHBoxLayout()
-        bottom_layout.addWidget(BodyLabel("距离底部位置:"))
-        self.bottom_slider = Slider(Qt.Horizontal, self)
-        self.bottom_slider.setRange(0, 500)
-        self.bottom_slider.setValue(self.visual_config.get('kill_icon_bottom', 100))
-
-        self.bottom_value_label = BodyLabel(f"{self.bottom_slider.value()} px")
-        self.bottom_slider.valueChanged.connect(self._on_bottom_changed)
-
-        bottom_layout.addWidget(self.bottom_slider, 1)
-        bottom_layout.addWidget(self.bottom_value_label)
-        basic_layout.addLayout(bottom_layout)
+        offset_x, offset_y = kill_icon_offsets(self.visual_config)
+        for axis, label, value, symbols in (('x', '水平位置:', offset_x, ('←', '→')),
+                                            ('y', '垂直位置:', offset_y, ('↑', '↓'))):
+            row = QHBoxLayout()
+            row.addWidget(BodyLabel(label, self))
+            spin = SpinBox(self)
+            spin.setRange(-8192, 8192)
+            spin.setSuffix(' px')
+            spin.setValue(value)
+            spin.setToolTip('负值向左 / 向上，正值向右 / 向下；仅调整工具箱内置图标。')
+            spin.valueChanged.connect(lambda number, coordinate=axis: self._on_position_changed(coordinate, number))
+            row.addWidget(spin, 1)
+            buttons = []
+            for text, step in zip(symbols, (-10, 10)):
+                button = PushButton(text, self)
+                button.setFixedWidth(36)
+                button.clicked.connect(lambda checked=False, control=spin, distance=step:
+                                       control.setValue(control.value()+distance))
+                row.addWidget(button)
+                buttons.append(button)
+            if axis == 'x':
+                self.x_spin = spin
+                self.move_left_btn, self.move_right_btn = buttons
+            else:
+                self.y_spin = spin
+                self.move_up_btn, self.move_down_btn = buttons
+            basic_layout.addLayout(row)
 
         duration_layout = QHBoxLayout()
         duration_layout.addWidget(BodyLabel("GIF 最长播放时间:"))
@@ -553,9 +567,8 @@ class KillIconDialog(MessageBoxBase):
         self.config_manager.set('visual', self.visual_config)
         self._resize_preview()
 
-    def _on_bottom_changed(self, value):
-        self.bottom_value_label.setText(f"{value} px")
-        self.visual_config['kill_icon_bottom'] = value
+    def _on_position_changed(self, axis, value):
+        self.visual_config['kill_icon_offset_' + axis] = value
         self.config_manager.set('visual', self.visual_config)
 
     def _browse_basic_image(self):

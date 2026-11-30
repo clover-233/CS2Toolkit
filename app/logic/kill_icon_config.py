@@ -2,6 +2,29 @@
 import math
 
 
+def _integer(value, default):
+    try:
+        return int(value) if not isinstance(value, bool) else default
+    except (TypeError, ValueError, OverflowError):
+        return default
+
+
+def kill_icon_offsets(visual):
+    """Migrate the old bottom distance without rewriting deliberate settings."""
+    x = _integer(visual.get('kill_icon_offset_x'), 0)
+    legacy_y = 100 - _integer(visual.get('kill_icon_bottom'), 100)
+    y = _integer(visual.get('kill_icon_offset_y'), legacy_y)
+    return max(-8192, min(8192, x)), max(-8192, min(8192, y))
+
+
+def kill_icon_geometry(width, height, icon_width, icon_height, offset_x=0, offset_y=0):
+    w = max(1, min(8192, _integer(icon_width, 120)))
+    h = max(1, min(8192, _integer(icon_height, 120)))
+    x = (width-w)//2 + _integer(offset_x, 0)
+    y = height-h-100 + _integer(offset_y, 0)
+    return max(0, min(max(0, width-w), x)), max(0, min(max(0, height-h), y)), w, h
+
+
 def gif_max_duration_ms(visual):
     """Keep imported durations finite and within the editable 0.1–30 s range."""
     value = visual.get('kill_icon_gif_max_seconds', 3.0)
