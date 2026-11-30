@@ -200,18 +200,18 @@ class FontReplacer:
         return os.path.splitext(os.path.basename(font_path))[0]
 
     def replace_font(self, font_path, progress_callback=None, *, ui_scale=1.0):
-        # 执行字体替换
-        # 验证路径
-        self.validate_paths(font_path)
-
-        font_name = self.extract_font_name(font_path)
-        font_filename = os.path.basename(font_path)
-
-        # 定义路径
-        fonts_dir = self.get_fonts_directory()
-        global_conf_path = self.get_global_conf_path()
-
+        from . import flash_diagnostics
+        from .diagnostic_bundle import error_details
+        stage = 'validate_paths'
+        flash_diagnostics.record('font_replace_started', extension=Path(font_path).suffix.lower(), ui_scale=ui_scale)
         try:
+            self.validate_paths(font_path)
+            stage = 'read_font_family'
+            font_name = self.extract_font_name(font_path)
+            font_filename = os.path.basename(font_path)
+            fonts_dir = self.get_fonts_directory()
+            global_conf_path = self.get_global_conf_path()
+            stage = 'backup_originals'
             originals = ResourceOriginals(Path(fonts_dir).parents[3], 'font')
             paths = [Path(fonts_dir) / font_filename, Path(fonts_dir) / 'fonts.conf', Path(global_conf_path)]
             with originals.replacing(paths):
@@ -223,21 +223,25 @@ class FontReplacer:
                 # 步骤2: 复制字体文件
                 if progress_callback:
                     progress_callback("复制字体文件...")
+                stage = 'copy_font'
                 self.copy_font_file(font_path, fonts_dir)
 
                 # 步骤3: 创建fonts.conf文件
                 if progress_callback:
                     progress_callback("创建fonts.conf文件...")
+                stage = 'write_fonts_conf'
                 self.create_fonts_conf(fonts_dir, font_name, font_filename, ui_scale)
 
                 # 步骤4: 更新42-repl-global.conf文件
                 if progress_callback:
                     progress_callback("更新全局配置文件...")
+                stage = 'write_global_conf'
                 self.update_global_conf(global_conf_path, font_name, ui_scale)
 
             if progress_callback:
                 progress_callback("字体替换完成！")
 
+            flash_diagnostics.record('font_replace_succeeded', extension=Path(font_path).suffix.lower(), ui_scale=ui_scale)
             return {
                 "success": True,
                 "font_name": font_name,
@@ -245,6 +249,7 @@ class FontReplacer:
             }
 
         except Exception as e:
+            flash_diagnostics.record('font_replace_failed', **error_details(e, stage=stage))
             if progress_callback:
                 progress_callback("操作失败")
             return {
