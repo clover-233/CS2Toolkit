@@ -45,20 +45,24 @@ class FlashPlaylist:
 def initial_collections(visual):
     """Create an editable snapshot; opening/cancelling the manager changes nothing."""
     presets = copy.deepcopy(visual.get('flash_presets', []))
-    if not presets:
-        source = Path(visual.get('flash_path') or '')
-        paths = []
-        if visual.get('flash_path') and source.is_dir():
-            paths = sorted(p for p in source.iterdir() if p.is_file() and p.suffix.lower() in flash_image_extensions())
-        elif visual.get('flash_path') and source.is_file():
-            paths = [source]
-        presets = [{'id': str(uuid.uuid4()), 'name': '默认集',
+    selected = visual.get('flash_preset_id')
+    if any(p['id'] == selected for p in presets):
+        return presets, selected
+    source = Path(visual.get('flash_path') or '')
+    paths = []
+    if visual.get('flash_path') and source.is_dir():
+        paths = sorted(p for p in source.iterdir() if p.is_file() and p.suffix.lower() in flash_image_extensions())
+    elif visual.get('flash_path') and source.is_file():
+        paths = [source]
+    if paths or not presets:
+        legacy = {'id': str(uuid.uuid4()), 'name': '旧图片配置' if presets else '默认集',
                     'scale_mode': visual.get('flash_scale_mode', 'stretch'),
                     'play_mode': 'random' if source.is_dir() and paths else 'fixed',
                     'images': [{'id': str(uuid.uuid4()), 'path': str(path),
                                 'original_name': path.name, 'enabled': True,
-                                'category': '默认', 'order': i} for i, path in enumerate(paths)]}]
-    selected = visual.get('flash_preset_id')
-    if not any(p['id'] == selected for p in presets):
+                                'category': '默认', 'order': i} for i, path in enumerate(paths)]}
+        presets.append(legacy)
+        selected = legacy['id']
+    else:
         selected = presets[0]['id']
     return presets, selected

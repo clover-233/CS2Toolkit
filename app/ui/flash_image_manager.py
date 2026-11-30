@@ -1,11 +1,12 @@
 """Flash image collections, adapted from the panel contributed by tszxxsy."""
 import copy
+import hashlib
 from pathlib import Path
 import shutil
 import uuid
 
-from PySide6.QtCore import Qt, QSize
-from PySide6.QtGui import QPixmap, QImageReader
+from PySide6.QtCore import Qt, QSize, Signal
+from PySide6.QtGui import QPixmap, QImageReader, QPainter, QPalette
 from PySide6.QtWidgets import QWidget, QHBoxLayout, QVBoxLayout, QLabel, QListWidgetItem, QAbstractItemView, QFileDialog
 from qfluentwidgets import (MessageBoxBase, SubtitleLabel, BodyLabel, CaptionLabel,
                            StrongBodyLabel, ComboBox, ListWidget, TransparentToolButton,
@@ -19,9 +20,63 @@ MODES = ('fixed', 'sequential', 'random')
 SCALES = ('stretch', 'keep_aspect_crop', 'keep_aspect_fit', 'center', 'tile')
 
 
+def local_drop_paths(event):
+    return [url.toLocalFile() for url in event.mimeData().urls() if url.isLocalFile()]
+
+
+class FlashImageList(ListWidget):
+    filesDropped = Signal(list)
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setAcceptDrops(True)
+
+    def dragEnterEvent(self, event):
+        if event.mimeData().hasUrls():
+            if local_drop_paths(event) and event.possibleActions() & Qt.CopyAction:
+                event.setDropAction(Qt.CopyAction)
+                event.accept()
+            else:
+                event.ignore()
+        else:
+            super().dragEnterEvent(event)
+
+    def dragMoveEvent(self, event):
+        if event.mimeData().hasUrls():
+            if local_drop_paths(event) and event.possibleActions() & Qt.CopyAction:
+                event.setDropAction(Qt.CopyAction)
+                event.accept()
+            else:
+                event.ignore()
+        else:
+            super().dragMoveEvent(event)
+
+    def dropEvent(self, event):
+        if event.mimeData().hasUrls():
+            paths = local_drop_paths(event)
+            if paths and event.possibleActions() & Qt.CopyAction:
+                self.filesDropped.emit(paths)
+                event.setDropAction(Qt.CopyAction)
+                event.accept()
+            else:
+                event.ignore()
+        else:
+            super().dropEvent(event)
+
+    def paintEvent(self, event):
+        super().paintEvent(event)
+        if not self.count():
+            painter = QPainter(self.viewport())
+            painter.setPen(self.palette().color(QPalette.PlaceholderText))
+            painter.drawText(self.viewport().rect(), Qt.AlignCenter,
+                             '将图片或文件夹拖到这里\n也可点击“添加图片”')
+            painter.end()
+
+
 class FlashImageManagerDialog(MessageBoxBase):
     def __init__(self, config_manager, parent=None, preview=None):
         super().__init__(parent)
+        self.setAcceptDrops(True)
         self.config_manager = config_manager
         self.preview = preview
         self.presets, self.current_preset_id = initial_collections(config_manager.get('visual', {}))
@@ -49,8 +104,8 @@ class FlashImageManagerDialog(MessageBoxBase):
         self.mode_preview_area = QLabel(self)
         self.mode_preview_area.setFixedSize(200, 120)
         self.viewLayout.addWidget(self.mode_preview_area, 0, Qt.AlignHCenter)
-        self.viewLayout.addWidget(StrongBodyLabel('图片列表（开关控制参与替换，可上下拖动排序）'))
-        self.image_list = ListWidget(self)
+        self.viewLayout.addWidget(StrongBodyLabel('图片列表（支持从文件夹拖入，可上下拖动排序）'))
+        self.image_list = FlashImageList(self)
         self.image_list.setMinimumHeight(180)
         self.image_list.setSelectionMode(QAbstractItemView.ExtendedSelection)
         self.image_list.setDragDropMode(QAbstractItemView.InternalMove)
@@ -70,6 +125,7 @@ class FlashImageManagerDialog(MessageBoxBase):
         self.add_img_btn.clicked.connect(self._add_images)
         self.set_cat_btn.clicked.connect(self._set_category_for_selected)
         self.image_list.model().rowsMoved.connect(self._on_rows_moved)
+        self.image_list.filesDropped.connect(self.add_images)
         self._refresh_preset_combo()
         self._refresh_image_list()
         # Keep confirmation buttons reachable on low-resolution desktops.
@@ -92,6 +148,22 @@ class FlashImageManagerDialog(MessageBoxBase):
 
     def _get_current_preset(self):
         return next(p for p in self.presets if p['id'] == self.current_preset_id)
+
+    def dragEnterEvent(self, event):
+        if local_drop_paths(event) and event.possibleActions() & Qt.CopyAction:
+            event.setDropAction(Qt.CopyAction)
+            event.accept()
+        else:
+            event.ignore()
+
+    def dropEvent(self, event):
+        paths = local_drop_paths(event)
+        if paths and event.possibleActions() & Qt.CopyAction:
+            self.add_images(paths)
+            event.setDropAction(Qt.CopyAction)
+            event.accept()
+        else:
+            event.ignore()
 
     def _refresh_preset_combo(self):
         self.preset_combo.blockSignals(True)
@@ -198,12 +270,52 @@ class FlashImageManagerDialog(MessageBoxBase):
 
     def add_images(self, paths):
         images = self._get_current_preset()['images']
+        known = {str(Path(image['path']).resolve()).casefold() for image in images}
+        named_paths = {}
+        for image in images:
+            name = (image.get('original_name') or Path(image['path']).name).casefold()
+            named_paths.setdefault(name, []).append(Path(image['path']))
+        digests = {}
+        def digest(path):
+            if path not in digests:
+                result = hashlib.sha256()
+                with path.open('rb') as stream:
+                    for chunk in iter(lambda: stream.read(1024 * 1024), b''):
+                        result.update(chunk)
+                digests[path] = result.digest()
+            return digests[path]
+        candidates = []
         for path in paths:
-            if QImageReader(str(path)).canRead():
-                images.append({'id': str(uuid.uuid4()), 'path': str(Path(path).absolute()),
-                               'original_name': Path(path).name, 'enabled': True,
+            path = Path(path)
+            try:
+                if path.is_dir():
+                    candidates.extend(sorted((p for p in path.iterdir() if p.is_file()), key=lambda p: p.name.casefold()))
+                else:
+                    candidates.append(path)
+            except OSError:
+                continue
+        added = 0
+        for path in candidates:
+            try:
+                resolved = path.resolve()
+                key = str(resolved).casefold()
+                if key in known or not resolved.is_file() or not QImageReader(str(resolved)).canRead():
+                    continue
+                duplicates = named_paths.get(path.name.casefold(), [])
+                if any(other.is_file() and other.stat().st_size == resolved.stat().st_size
+                       and digest(other) == digest(resolved) for other in duplicates):
+                    continue
+                known.add(key)
+                named_paths.setdefault(path.name.casefold(), []).append(resolved)
+                images.append({'id': str(uuid.uuid4()), 'path': str(resolved),
+                               'original_name': path.name, 'enabled': True,
                                'order': len(images), 'category': '默认'})
+                added += 1
+            except OSError:
+                continue
         self._refresh_image_list()
+        if paths and not added:
+            InfoBar.warning('未添加图片', '未找到可添加的图片，或图片已在当前集中。文件夹仅导入第一层图片。', parent=self)
 
     def _remove_image(self, image):
         self._get_current_preset()['images'].remove(image)

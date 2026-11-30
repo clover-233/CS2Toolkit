@@ -3,6 +3,7 @@ import struct
 import tempfile
 import unittest
 import xml.etree.ElementTree as ET
+from unittest.mock import patch
 
 from app.logic.font_config import FontConfigManager
 from app.logic.font_replacer import FontReplacer
@@ -78,6 +79,51 @@ class FontFormatTests(unittest.TestCase):
         self.assertTrue(self.replacer.restore_font()['success'])
         self.assertEqual(original.read_bytes(), b'original font config')
         self.assertFalse((fonts/'custom.otf').exists())
+
+    def test_diagnostic_records_failed_stage_without_full_paths(self):
+        import app.logic.flash_diagnostics as diagnostics
+        events = []
+        def capture(event, **details):
+            events.append((event, details))
+        with patch.object(diagnostics, 'record', side_effect=capture):
+            try:
+                self.replacer.replace_font(str(self.root/'missing.ttf'))
+            except ValueError:
+                pass
+        failures = [detail for event, detail in events if event == 'font_replace_failed']
+        self.assertTrue(failures, events)
+        self.assertEqual(failures[0]['stage'], 'validate_paths')
+        self.assertNotIn(str(self.root), str(events))
+
+    def test_diagnostic_reports_write_failure_and_keeps_original(self):
+        import app.logic.flash_diagnostics as diagnostics
+        events = []
+        source = self.root/'font.ttf'; source.write_bytes(font_bytes('Example'))
+        with patch.object(diagnostics, 'record', side_effect=lambda event, **details: events.append((event, details))), \
+             patch.object(self.replacer, 'copy_font_file', side_effect=PermissionError('access denied')):
+            result = self.replacer.replace_font(str(source))
+        self.assertFalse(result['success'])
+        failure = next(detail for event, detail in events if event == 'font_replace_failed')
+        self.assertEqual(failure['stage'], 'copy_font')
+        self.assertEqual(failure['error'], 'PermissionError')
+
+    def test_non_ascii_font_filename_is_installed_under_stable_ascii_name(self):
+        source = self.root/'字体.ttf'; source.write_bytes(font_bytes('Family 中文'))
+        fonts = self.game/'csgo/panorama/fonts'; fonts.mkdir(parents=True)
+        (fonts/'valve.ttf').write_bytes(b'unchanged')
+        result = self.replacer.replace_font(str(source))
+        self.assertTrue(result['success'], result)
+        self.assertTrue(result['font_filename'].isascii())
+        installed = fonts/result['font_filename']
+        self.assertEqual(installed.read_bytes(), source.read_bytes())
+        conf = ET.fromstring((fonts/'fonts.conf').read_text(encoding='utf-8'))
+        self.assertIn(result['font_filename'], [x.text for x in conf.iter('fontpattern')])
+        self.assertTrue(self.replacer.is_font_replacement_intact(str(source)))
+        again = self.replacer.replace_font(str(source))
+        self.assertEqual(again['font_filename'], result['font_filename'])
+        self.assertTrue(self.replacer.restore_font()['success'])
+        self.assertFalse(installed.exists())
+        self.assertEqual((fonts/'valve.ttf').read_bytes(), b'unchanged')
 
 
 if __name__ == '__main__':
