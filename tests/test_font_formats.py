@@ -107,6 +107,24 @@ class FontFormatTests(unittest.TestCase):
         self.assertEqual(failure['stage'], 'copy_font')
         self.assertEqual(failure['error'], 'PermissionError')
 
+    def test_non_ascii_font_filename_is_installed_under_stable_ascii_name(self):
+        source = self.root/'字体.ttf'; source.write_bytes(font_bytes('Family 中文'))
+        fonts = self.game/'csgo/panorama/fonts'; fonts.mkdir(parents=True)
+        (fonts/'valve.ttf').write_bytes(b'unchanged')
+        result = self.replacer.replace_font(str(source))
+        self.assertTrue(result['success'], result)
+        self.assertTrue(result['font_filename'].isascii())
+        installed = fonts/result['font_filename']
+        self.assertEqual(installed.read_bytes(), source.read_bytes())
+        conf = ET.fromstring((fonts/'fonts.conf').read_text(encoding='utf-8'))
+        self.assertIn(result['font_filename'], [x.text for x in conf.iter('fontpattern')])
+        self.assertTrue(self.replacer.is_font_replacement_intact(str(source)))
+        again = self.replacer.replace_font(str(source))
+        self.assertEqual(again['font_filename'], result['font_filename'])
+        self.assertTrue(self.replacer.restore_font()['success'])
+        self.assertFalse(installed.exists())
+        self.assertEqual((fonts/'valve.ttf').read_bytes(), b'unchanged')
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -71,12 +71,21 @@ class FontReplacer:
     def copy_font_file(self, src_path, dest_dir):
         # 复制字体文件到目标目录
         try:
-            filename = os.path.basename(src_path)
+            filename = self.installed_font_filename(src_path)
             dest_path = os.path.join(dest_dir, filename)
             shutil.copy2(src_path, dest_path)
             return filename
         except Exception as e:
             raise Exception(f"复制字体文件失败: {str(e)}")
+
+    @staticmethod
+    def installed_font_filename(font_path):
+        filename = os.path.basename(font_path)
+        if filename.isascii():
+            return filename
+        # CS2's bundled Fontconfig/FreeType cannot open UTF-8 filenames on
+        # Windows. Keep the source name in the UI, use ASCII only in-game.
+        return 'cs2toolkit' + Path(font_path).suffix.lower()
 
     def create_fonts_conf(self, fonts_dir, font_name, font_filename, ui_scale=1.0):
         # 生成fonts.conf文件
@@ -108,7 +117,7 @@ class FontReplacer:
         if not fonts_dir or not global_conf_path:
             return False
 
-        font_filename = os.path.basename(font_path)
+        font_filename = self.installed_font_filename(font_path)
         expected_font_path = os.path.join(fonts_dir, font_filename)
         fonts_conf_path = os.path.join(fonts_dir, "fonts.conf")
 
@@ -208,7 +217,7 @@ class FontReplacer:
             self.validate_paths(font_path)
             stage = 'read_font_family'
             font_name = self.extract_font_name(font_path)
-            font_filename = os.path.basename(font_path)
+            font_filename = self.installed_font_filename(font_path)
             fonts_dir = self.get_fonts_directory()
             global_conf_path = self.get_global_conf_path()
             stage = 'backup_originals'
