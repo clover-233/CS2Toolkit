@@ -400,7 +400,7 @@ class SettingPage(ScrollArea):
         self.resetCard = SettingCard(
             FIF.DELETE,
             "重置所有设置",
-            "将软件设置恢复为默认，并从备份还原开屏动画、开始按钮背景、音效和字体；没有备份时保留现有文件",
+            "将软件设置恢复为默认，并从备份还原开屏动画、音效和字体；没有备份时保留现有文件",
             self.dangerGroup
         )
         self.reset_btn = PrimaryPushButton("恢复默认", self.resetCard)

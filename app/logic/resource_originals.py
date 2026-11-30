@@ -12,7 +12,7 @@ from .replacement_backup import ReplacementBackup
 
 class ResourceOriginals:
     def __init__(self, game_root, kind):
-        if kind not in ('video', 'start_button', 'font', 'sound'):
+        if kind not in ('video', 'font', 'sound'):
             raise ValueError('Unknown resource type')
         self.game = Path(os.path.abspath(game_root))
         self.kind = kind
@@ -36,8 +36,6 @@ class ResourceOriginals:
         if self.kind == 'video':
             allowed = rel in {'game/csgo/panorama/videos/' + name for name in (
                 'intro.webm', 'intro720p.webm', 'intro-perfectworld.webm', 'intro-perfectworld720p.webm')}
-        elif self.kind == 'start_button':
-            allowed = rel == 'game/csgo/panorama/videos/linemap.webm'
         elif self.kind == 'font':
             allowed = (path.parent == self.game / 'game/csgo/panorama/fonts'
                        or rel == 'game/core/panorama/fonts/conf.d/42-repl-global.conf')
@@ -153,21 +151,20 @@ def restore_game_resources(game_root, config):
     from .video_replacer import VideoReplacer
     from .font_replacer import FontReplacer
     from .sound_replacer import SoundReplacer
-    selected = [kind for kind in ('video', 'start_button', 'font', 'sound')
+    selected = [kind for kind in ('video', 'font', 'sound')
                 if config.get('current_' + kind) or config.get('current_' + kind + '_path')]
     if not game_root or not Path(game_root).is_dir():
         return ['CS2 路径无效，无法还原已替换资源'] if selected else []
     library = SteamUtils.extract_steam_library_from_cs2_path(str(game_root))
     errors = []
-    for kind, label in (('video', '开屏动画'), ('start_button', '开始按钮背景'),
-                        ('font', '字体'), ('sound', '启动音效')):
+    for kind, label in (('video', '开屏动画'), ('font', '字体'), ('sound', '启动音效')):
         try:
             originals = ResourceOriginals(game_root, kind)
             if kind not in selected and not originals.marker.exists():
                 continue
             if kind != 'sound' and not library:
                 raise ValueError('无法识别 Steam 库目录')
-            replacer = {'video': VideoReplacer, 'start_button': VideoReplacer, 'font': FontReplacer,
+            replacer = {'video': VideoReplacer, 'font': FontReplacer,
                         'sound': SoundReplacer}[kind](str(game_root) if kind == 'sound' else library)
             result = getattr(replacer, 'restore_' + kind)()
             if not result.get('success'):
