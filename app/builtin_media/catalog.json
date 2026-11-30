@@ -2333,7 +2333,7 @@
       "name": "hitmark · 原生动画",
       "file": "icons/apex__killconfirm__textures__hitmark__native.killfx",
       "atlas": false,
-      "sha256": "8f528d27299e800cf8195f26f8f428180c2fe29ecffc48314490a26fd102834f",
+      "sha256": "4f9d183ad89bcd340099c8cb4e5a43de5b107f9f1f513fd4841a8fd24a9b4e21",
       "original_file": "Assets/GameStyles/apex/killconfirm/textures/hitmark.png",
       "native_effect": true,
       "animation_type": "pop"
@@ -2345,7 +2345,7 @@
       "name": "killicon_battlefield1_crit · 原生动画",
       "file": "icons/battlefield1__killconfirm__textures__killicon_battlefield1_crit__native.killfx",
       "atlas": false,
-      "sha256": "417ac31cb0b4c157f102e40ac5e8c3b8f29138dfe8438f6336c5b494dd7cedbb",
+      "sha256": "43298730f834d221a584ad4502fcec1dea19e8b172dd397f1cf9c7bb9c114898",
       "original_file": "Assets/GameStyles/battlefield1/killconfirm/textures/killicon_battlefield1_crit.png",
       "native_effect": true,
       "animation_type": "pulse"
@@ -2357,7 +2357,7 @@
       "name": "普通击杀 (killicon_battlefield1_default) · 原生动画",
       "file": "icons/battlefield1__killconfirm__textures__killicon_battlefield1_default__native.killfx",
       "atlas": false,
-      "sha256": "85dc97c22abba9c14b105e99a47cdb0a02a3bf5eec2f94a645aae0c56ca3fe02",
+      "sha256": "873345af665b64feb8adaeeb20e96879e6dfa4995023a764904c8a2473410872",
       "original_file": "Assets/GameStyles/battlefield1/killconfirm/textures/killicon_battlefield1_default.png",
       "native_effect": true,
       "animation_type": "pulse"
@@ -2369,7 +2369,7 @@
       "name": "爆炸击杀 (killicon_battlefield1_explosion) · 原生动画",
       "file": "icons/battlefield1__killconfirm__textures__killicon_battlefield1_explosion__native.killfx",
       "atlas": false,
-      "sha256": "42902f4342f903da50caf7c86f301b7d986aaa7af2897d15e60ae7b92c51d641",
+      "sha256": "eb23a0d995bf7b6d88a476cd7caf355d81864c20551b2c3c587a5c8cdc805075",
       "original_file": "Assets/GameStyles/battlefield1/killconfirm/textures/killicon_battlefield1_explosion.png",
       "native_effect": true,
       "animation_type": "pulse"
@@ -2381,7 +2381,7 @@
       "name": "爆头 (killicon_battlefield1_headshot) · 原生动画",
       "file": "icons/battlefield1__killconfirm__textures__killicon_battlefield1_headshot__native.killfx",
       "atlas": false,
-      "sha256": "dca124fdc37c8854261bf3cd57e84e506c18d0a36087122c7a5ed4ec145406df",
+      "sha256": "8b359ff3e3ba9ee9e6884aed88394cbd7977204895d3196ef32eed7d0f0566bf",
       "original_file": "Assets/GameStyles/battlefield1/killconfirm/textures/killicon_battlefield1_headshot.png",
       "audio_role": "headshot",
       "native_effect": true,
@@ -2394,7 +2394,7 @@
       "name": "助攻 (Assist) · 原生动画",
       "file": "icons/battlefield2042__killconfirm__textures__Assist__native.killfx",
       "atlas": false,
-      "sha256": "07433acc337fdeaf0dd9772e2e04faa540b482a4672302d415c569dc9299e847",
+      "sha256": "20329c14a14794b685a271ded5be535bf74d89343739e5386fe3eaa9b0b21ff1",
       "original_file": "Assets/GameStyles/battlefield2042/killconfirm/textures/Assist.png",
       "audio_role": "assist",
       "native_effect": true,
@@ -2407,7 +2407,7 @@
       "name": "助攻 (AssistSprite) · 原生动画",
       "file": "icons/battlefield2042__killconfirm__textures__AssistSprite__native.killfx",
       "atlas": false,
-      "sha256": "7b38bb55b781b40491e80f93ddc5cd2958fda4247eb1665c517ea2778d057eb1",
+      "sha256": "97101f04e707209c29df66120a28413f84abee2aa49045c98b051f391cbc0500",
       "original_file": "Assets/GameStyles/battlefield2042/killconfirm/textures/AssistSprite.png",
       "audio_role": "assist",
       "native_effect": true,
@@ -2420,7 +2420,7 @@
       "name": "Glitch0 · 原生动画",
       "file": "icons/battlefield2042__killconfirm__textures__Glitch0__native.killfx",
       "atlas": false,
-      "sha256": "a0e36ec1f3445b618bad443d0d45cc5d1678ed66d75684964d620558c60857c3",
+      "sha256": "5e6814807a62a6138c64de75ac273477fa6f2795271defb4a25325a1f4fa3e86",
       "original_file": "Assets/GameStyles/battlefield2042/killconfirm/textures/Glitch0.png",
       "native_effect": true,
       "animation_type": "pop"
@@ -2432,7 +2432,7 @@
       "name": "Glitch1 · 原生动画",
       "file": "icons/battlefield2042__killconfirm__textures__Glitch1__native.killfx",
       "atlas": false,
-      "sha256": "8b4ca5881e2b374da76f0b95a44d0ba7e0ba78231d4384f0612d3cc42ed4a83b",
+      "sha256": "01f5c59a11d813b1e9a9b1b1cc9c109b65b547a975a382b60cb386a93fbcaaaf",
       "original_file": "Assets/GameStyles/battlefield2042/killconfirm/textures/Glitch1.png",
       "native_effect": true,
       "animation_type": "pop"
@@ -2444,7 +2444,7 @@
       "name": "Glitch2 · 原生动画",
       "file": "icons/battlefield2042__killconfirm__textures__Glitch2__native.killfx",
       "atlas": false,
-      "sha256": "82623919c689103e9b5e40257770e2068305145af662419c004c575a1948370e",
+      "sha256": "e6abb73381fd679618ba16682b2457ce4b70a176a962ff311d603b54e46535d9",
       "original_file": "Assets/GameStyles/battlefield2042/killconfirm/textures/Glitch2.png",
       "native_effect": true,
       "animation_type": "pop"
@@ -2456,7 +2456,7 @@
       "name": "Glitch3 · 原生动画",
       "file": "icons/battlefield2042__killconfirm__textures__Glitch3__native.killfx",
       "atlas": false,
-      "sha256": "cfb24b19c0f7e9beeec639de310c8407305623ee1d4afde86ceb1cd6b40beb62",
+      "sha256": "b84cc4cff8153806e9ebe01c1683bce9b86ccc457b87da5c291581f8cfee6449",
       "original_file": "Assets/GameStyles/battlefield2042/killconfirm/textures/Glitch3.png",
       "native_effect": true,
       "animation_type": "pop"
@@ -2468,7 +2468,7 @@
       "name": "Glitch4 · 原生动画",
       "file": "icons/battlefield2042__killconfirm__textures__Glitch4__native.killfx",
       "atlas": false,
-      "sha256": "99ef2dc52cfe7525eb4d98c9653165ccdf6a6b3c72925d84be0cb9848ca67590",
+      "sha256": "7beb688f1df161fb177f4039c1fd71d11e00c8981113661e596ea071ae6ac996",
       "original_file": "Assets/GameStyles/battlefield2042/killconfirm/textures/Glitch4.png",
       "native_effect": true,
       "animation_type": "pop"
@@ -2480,7 +2480,7 @@
       "name": "爆头 (HeadshotSkull) · 原生动画",
       "file": "icons/battlefield2042__killconfirm__textures__HeadshotSkull__native.killfx",
       "atlas": false,
-      "sha256": "b0fe25d094b335d4c37ddb146f4eeea0b943fd4f6a7615cba28fada7264b06ec",
+      "sha256": "a5470a037e499366780e68ec336517d97f4687c3b4831baa395fa2825192bcd5",
       "original_file": "Assets/GameStyles/battlefield2042/killconfirm/textures/HeadshotSkull.png",
       "audio_role": "headshot",
       "native_effect": true,
@@ -2493,7 +2493,7 @@
       "name": "爆头 (HeadshotSkullSprite) · 原生动画",
       "file": "icons/battlefield2042__killconfirm__textures__HeadshotSkullSprite__native.killfx",
       "atlas": false,
-      "sha256": "bcc8973b8c54c00ef0c2bf630bac3206d870e1f11ae9e90937935931e3fe6df0",
+      "sha256": "301f82ecbfa5d9efc7f5c6f8c3c407461ae2383b96984539676ce50d469eaf46",
       "original_file": "Assets/GameStyles/battlefield2042/killconfirm/textures/HeadshotSkullSprite.png",
       "audio_role": "headshot",
       "native_effect": true,
@@ -2506,7 +2506,7 @@
       "name": "HitmarkerKillArm · 原生动画",
       "file": "icons/battlefield2042__killconfirm__textures__HitmarkerKillArm__native.killfx",
       "atlas": false,
-      "sha256": "432f16b7e2936bdca29a1f7a626e5d2a7be608231a49e7c2d3b6e77fb7b067c7",
+      "sha256": "b8d17960c0eae402cfb8b92b925e69676d557e11eed12cae7d3715e8ec12e4ab",
       "original_file": "Assets/GameStyles/battlefield2042/killconfirm/textures/HitmarkerKillArm.png",
       "native_effect": true,
       "animation_type": "pop"
@@ -2518,7 +2518,7 @@
       "name": "普通击杀 (NormalSkull) · 原生动画",
       "file": "icons/battlefield2042__killconfirm__textures__NormalSkull__native.killfx",
       "atlas": false,
-      "sha256": "c49ec2dc12332745446217a8610fd52bc90d1935f968b5f8a61d8757476ce26e",
+      "sha256": "77a8f7bc13338b4f4f670e11df783ce78d51959def30cc53118bae4f908654d8",
       "original_file": "Assets/GameStyles/battlefield2042/killconfirm/textures/NormalSkull.png",
       "native_effect": true,
       "animation_type": "pop"
@@ -2530,7 +2530,7 @@
       "name": "普通击杀 (NormalSkullSprite) · 原生动画",
       "file": "icons/battlefield2042__killconfirm__textures__NormalSkullSprite__native.killfx",
       "atlas": false,
-      "sha256": "d62c074a1b42839b2095038a6a6b1b1527a12a9c59e40a4073e3ec7eac36d57c",
+      "sha256": "826ba93549cbfe2259ecef494d043926ef5dde7071cbf9656769e52df4894604",
       "original_file": "Assets/GameStyles/battlefield2042/killconfirm/textures/NormalSkullSprite.png",
       "native_effect": true,
       "animation_type": "pop"
@@ -2542,7 +2542,7 @@
       "name": "SmoothCircle · 原生动画",
       "file": "icons/battlefield2042__killconfirm__textures__SmoothCircle__native.killfx",
       "atlas": false,
-      "sha256": "be7be8e53e9c6e0883800f017a23ebbd0dcddb40777fac9c8b143e4a797685ef",
+      "sha256": "13f230a1cad539bb7da6ac690ccdf142ffcab2e85ee17acb8a1141c0f9616ee6",
       "original_file": "Assets/GameStyles/battlefield2042/killconfirm/textures/SmoothCircle.png",
       "native_effect": true,
       "animation_type": "pop"
@@ -2554,7 +2554,7 @@
       "name": "普通击杀 (killicon_battlefield1_default) · 原生动画",
       "file": "icons/battlefield4__killconfirm__textures__killicon_battlefield1_default__native.killfx",
       "atlas": false,
-      "sha256": "01b7c9428c7161ead44fbba8d2b1096d329653660e7e47edc222784a6c8dbaca",
+      "sha256": "f2a209c79d7211df2b0f1b31d650c4235f5e5adc033eab646e1a3c56a6cbff07",
       "original_file": "Assets/GameStyles/battlefield4/killconfirm/textures/killicon_battlefield1_default.png",
       "native_effect": true,
       "animation_type": "pulse"
@@ -2566,7 +2566,7 @@
       "name": "爆头 (killicon_battlefield1_headshot) · 原生动画",
       "file": "icons/battlefield4__killconfirm__textures__killicon_battlefield1_headshot__native.killfx",
       "atlas": false,
-      "sha256": "6519c5b34045752a314f8f203aee080bbdba278879948e52aeb9c408b8886280",
+      "sha256": "ee41b4cb915b966b8d6d3f1ea332f527a31282703b726a2aeeb72d2393672b98",
       "original_file": "Assets/GameStyles/battlefield4/killconfirm/textures/killicon_battlefield1_headshot.png",
       "audio_role": "headshot",
       "native_effect": true,
@@ -2579,7 +2579,7 @@
       "name": "助攻 (killicon_battlefield5_assist) · 原生动画",
       "file": "icons/battlefield5__killconfirm__textures__killicon_battlefield5_assist__native.killfx",
       "atlas": false,
-      "sha256": "4a6b9e1c97ddaa800cd22ea340975e1e090d69737a7ff59698393acea62aeeb9",
+      "sha256": "87729d8733d4486eb9c8907d3fd03eb0d8f89f4355d55cf9b4126a427441f604",
       "original_file": "Assets/GameStyles/battlefield5/killconfirm/textures/killicon_battlefield5_assist.png",
       "audio_role": "assist",
       "native_effect": true,
@@ -2592,7 +2592,7 @@
       "name": "普通击杀 (killicon_battlefield5_default) · 原生动画",
       "file": "icons/battlefield5__killconfirm__textures__killicon_battlefield5_default__native.killfx",
       "atlas": false,
-      "sha256": "926f40d9d60f3eb664ba49e2cabd3fec1f28b495d24c8081794ea43e53aeb3e6",
+      "sha256": "9da3d934117b3b1b5f23b8e1c146899dae21f3664b9c35007e241324de763356",
       "original_file": "Assets/GameStyles/battlefield5/killconfirm/textures/killicon_battlefield5_default.png",
       "native_effect": true,
       "animation_type": "pulse"
@@ -2604,7 +2604,7 @@
       "name": "爆头 (killicon_battlefield5_headshot) · 原生动画",
       "file": "icons/battlefield5__killconfirm__textures__killicon_battlefield5_headshot__native.killfx",
       "atlas": false,
-      "sha256": "f348493483964c8b46077eae620ab37453cb2b7a556f4ab3132878f9e5b327b0",
+      "sha256": "659434ff3fae6d5a451ac165c04dac640e3bcb18619059f08c32b1f1114f24f3",
       "original_file": "Assets/GameStyles/battlefield5/killconfirm/textures/killicon_battlefield5_headshot.png",
       "audio_role": "headshot",
       "native_effect": true,
@@ -2617,7 +2617,7 @@
       "name": "badge_assault1 · 原生动画",
       "file": "icons/crossfire__iconpacks__default__badge_assault1__native.killfx",
       "atlas": false,
-      "sha256": "391801b8551e78e16c6fb3e9f20e8d3b72acc1a39c555c7500db3dd5c937b1eb",
+      "sha256": "4a3dbd4262a7b7c199492dfc807eb24d85118306fdd2851d3aff357cc5e6e9ab",
       "original_file": "Assets/GameStyles/crossfire/iconpacks/default/badge_assault1.png",
       "native_effect": true,
       "animation_type": "pop"
@@ -2629,7 +2629,7 @@
       "name": "badge_assault2 · 原生动画",
       "file": "icons/crossfire__iconpacks__default__badge_assault2__native.killfx",
       "atlas": false,
-      "sha256": "a6dd5b34e40d937c24e967d71c7cd02786faa87ce566875a2ca2140c01717820",
+      "sha256": "2f06f7941d0008afebbaf889d9eaa5ca70b8bc436998d04fc2d163195800a612",
       "original_file": "Assets/GameStyles/crossfire/iconpacks/default/badge_assault2.png",
       "native_effect": true,
       "animation_type": "pop"
@@ -2641,7 +2641,7 @@
       "name": "badge_assault3 · 原生动画",
       "file": "icons/crossfire__iconpacks__default__badge_assault3__native.killfx",
       "atlas": false,
-      "sha256": "53cd217e2b75532531fb855e3067bea47240bc1e1004c6f1b16ac0cd58e2f645",
+      "sha256": "2fbd59a448328ac0e6720078fd319bd56a99f9e4d8fdc5b8065fe8d846cd1195",
       "original_file": "Assets/GameStyles/crossfire/iconpacks/default/badge_assault3.png",
       "native_effect": true,
       "animation_type": "pop"
@@ -2653,7 +2653,7 @@
       "name": "助攻 (badge_assist) · 原生动画",
       "file": "icons/crossfire__iconpacks__default__badge_assist__native.killfx",
       "atlas": false,
-      "sha256": "1dc8cc284a3ff66061212eaca2bd62bedf60041ecad351b6f835ea40408fdc41",
+      "sha256": "5dab20b9ff2dc7a5f12f38a3dd49654c1727bb5ea402278fb259c31a4d31db80",
       "original_file": "Assets/GameStyles/crossfire/iconpacks/default/badge_assist.png",
       "audio_role": "assist",
       "native_effect": true,
@@ -2666,7 +2666,7 @@
       "name": "badge_c4 · 原生动画",
       "file": "icons/crossfire__iconpacks__default__badge_c4__native.killfx",
       "atlas": false,
-      "sha256": "9c1a5232558215fdf08f524c88f6038a31cf39880389994728dc506ffad8d451",
+      "sha256": "52f76e8b3f4b7f55572f9fff3959c587cb53eefb3147890f83c248fa446d7f2e",
       "original_file": "Assets/GameStyles/crossfire/iconpacks/default/badge_c4.png",
       "native_effect": true,
       "animation_type": "pop"
@@ -2678,7 +2678,7 @@
       "name": "badge_c4defuse · 原生动画",
       "file": "icons/crossfire__iconpacks__default__badge_c4defuse__native.killfx",
       "atlas": false,
-      "sha256": "6a51b2b4b51023a7be446976f829693d64cb361576fe7472eafad51dc8e9acbc",
+      "sha256": "5c16ab423a34c7c462a7b89ba9accd78a5f4c8589cef769e3adc4b5b725f24f7",
       "original_file": "Assets/GameStyles/crossfire/iconpacks/default/badge_c4defuse.png",
       "native_effect": true,
       "animation_type": "pop"
@@ -2690,7 +2690,7 @@
       "name": "badge_elite1 · 原生动画",
       "file": "icons/crossfire__iconpacks__default__badge_elite1__native.killfx",
       "atlas": false,
-      "sha256": "b5991b224b8a128747abd3c8e7dceedcc51c60a0feb0dc5f701a679515279c0f",
+      "sha256": "8ed1f4227f54a517510bf624a1a5ade7f2691d44a09e0dc89d6536136d9b358b",
       "original_file": "Assets/GameStyles/crossfire/iconpacks/default/badge_elite1.png",
       "native_effect": true,
       "animation_type": "pop"
@@ -2702,7 +2702,7 @@
       "name": "badge_elite2 · 原生动画",
       "file": "icons/crossfire__iconpacks__default__badge_elite2__native.killfx",
       "atlas": false,
-      "sha256": "e82f97cdc76f1fa97eb250031df9514f0dd6be7ea89bfa225b414fb6cb08c779",
+      "sha256": "1b4d032eb2271948c1931abb2fd447a20e69b7abfd9e6211da152b3253c063f8",
       "original_file": "Assets/GameStyles/crossfire/iconpacks/default/badge_elite2.png",
       "native_effect": true,
       "animation_type": "pop"
@@ -2714,7 +2714,7 @@
       "name": "badge_elite3 · 原生动画",
       "file": "icons/crossfire__iconpacks__default__badge_elite3__native.killfx",
       "atlas": false,
-      "sha256": "b460fb177cf48ce2a0e312a642e9da0e7e53616b571407906d2c34a30dd05f2b",
+      "sha256": "52a5e1438170d1e8ec24350553ef691dab786d88f295b59bb90a695a851fe207",
       "original_file": "Assets/GameStyles/crossfire/iconpacks/default/badge_elite3.png",
       "native_effect": true,
       "animation_type": "pop"
@@ -2726,7 +2726,7 @@
       "name": "爆炸击杀 (badge_grenade) · 原生动画",
       "file": "icons/crossfire__iconpacks__default__badge_grenade__native.killfx",
       "atlas": false,
-      "sha256": "9a3b0dc2261989900f2b8e4b6c15f1fd080093c77654e89599425903280c6719",
+      "sha256": "1bf30ade445877b105b03c5e676061be2fc74a8f3274c81c72a0b0e61ad474d6",
       "original_file": "Assets/GameStyles/crossfire/iconpacks/default/badge_grenade.png",
       "native_effect": true,
       "animation_type": "pop"
@@ -2738,7 +2738,7 @@
       "name": "爆头 (badge_headshot) · 原生动画",
       "file": "icons/crossfire__iconpacks__default__badge_headshot__native.killfx",
       "atlas": false,
-      "sha256": "7499efb051761591efdc4618bb5e7ae7a549687253bcad21a641b35fa2c9297a",
+      "sha256": "c38b0406765864e441233f67065ca264ecb912eb64892e71a9f50ee49e895e9b",
       "original_file": "Assets/GameStyles/crossfire/iconpacks/default/badge_headshot.png",
       "audio_role": "headshot",
       "native_effect": true,
@@ -2751,7 +2751,7 @@
       "name": "爆头 (badge_headshot_gold) · 原生动画",
       "file": "icons/crossfire__iconpacks__default__badge_headshot_gold__native.killfx",
       "atlas": false,
-      "sha256": "d17cbf7e5a4a7693c409bf7a85876a79d3311038910b9bd93473033ea69d75f2",
+      "sha256": "0f44d8dac62dbdd3ce77b5d0f1da34d2f0c9036de2929fa563fbc2bbcb613aa6",
       "original_file": "Assets/GameStyles/crossfire/iconpacks/default/badge_headshot_gold.png",
       "audio_role": "headshot",
       "native_effect": true,
@@ -2764,7 +2764,7 @@
       "name": "爆头 (badge_headshot_gold_vvip) · 原生动画",
       "file": "icons/crossfire__iconpacks__default__badge_headshot_gold_vvip__native.killfx",
       "atlas": false,
-      "sha256": "5f84b1e272a59edd16aebce21dbb53d2286a6a73016dfbae02bfd4a50f404efb",
+      "sha256": "3e170a0c6c41c586bd14df6d8186a1eb13b4a661115b0a4895f0d0007939263a",
       "original_file": "Assets/GameStyles/crossfire/iconpacks/default/badge_headshot_gold_vvip.png",
       "audio_role": "headshot",
       "native_effect": true,
@@ -2777,7 +2777,7 @@
       "name": "爆头 (badge_headshot_vvip) · 原生动画",
       "file": "icons/crossfire__iconpacks__default__badge_headshot_vvip__native.killfx",
       "atlas": false,
-      "sha256": "d91549f7f509d55781f59035a01b96066cb31bd7218aa09b055ffb3556b70dfc",
+      "sha256": "5e40f5218670ca9d414d8c3c5fca06765c26ee249a965a404f7f43236dc1aa88",
       "original_file": "Assets/GameStyles/crossfire/iconpacks/default/badge_headshot_vvip.png",
       "audio_role": "headshot",
       "native_effect": true,
@@ -2790,7 +2790,7 @@
       "name": "刀杀 (badge_knife) · 原生动画",
       "file": "icons/crossfire__iconpacks__default__badge_knife__native.killfx",
       "atlas": false,
-      "sha256": "1ed8a34cd00b1fe830a62c3c83969ac1e6f989f4919c158719a95268506f8f1f",
+      "sha256": "e3ea67903da8dc145b1cdcaac054f30476fbb27de4cea4ccd166439b1954fb96",
       "original_file": "Assets/GameStyles/crossfire/iconpacks/default/badge_knife.png",
       "audio_role": "knife",
       "native_effect": true,
@@ -2803,7 +2803,7 @@
       "name": "刀杀 (badge_knife1) · 原生动画",
       "file": "icons/crossfire__iconpacks__default__badge_knife1__native.killfx",
       "atlas": false,
-      "sha256": "4dc9c55197cf69fb83e6a75226ff8dcd2a9112cc846bd6a1333c26e331cae6e9",
+      "sha256": "b7ecb75f8a4ab2ef962dd932c2506135e9bef68e662631a1ae1ea4230363771f",
       "original_file": "Assets/GameStyles/crossfire/iconpacks/default/badge_knife1.png",
       "audio_role": "knife",
       "native_effect": true,
@@ -2816,7 +2816,7 @@
       "name": "刀杀 (badge_knife2) · 原生动画",
       "file": "icons/crossfire__iconpacks__default__badge_knife2__native.killfx",
       "atlas": false,
-      "sha256": "da9f0379d9811fc94a1127a8aa7e252b8b1538f3c3f8203f854d38d6b66b82f8",
+      "sha256": "93c480687d1d09e1efcb963de95bb7ecf5137e6b4b53bc0b49e9e243da08cdb2",
       "original_file": "Assets/GameStyles/crossfire/iconpacks/default/badge_knife2.png",
       "audio_role": "knife",
       "native_effect": true,
@@ -2829,7 +2829,7 @@
       "name": "刀杀 (badge_knife3) · 原生动画",
       "file": "icons/crossfire__iconpacks__default__badge_knife3__native.killfx",
       "atlas": false,
-      "sha256": "61252e7664b5611128d982786ce637f414e825be880e4408e8518655813f81d6",
+      "sha256": "2f5b97d08f7757ecc8fe5d79f0aca0a6435ca8851df90442514ca72b33649ed3",
       "original_file": "Assets/GameStyles/crossfire/iconpacks/default/badge_knife3.png",
       "audio_role": "knife",
       "native_effect": true,
@@ -2842,7 +2842,7 @@
       "name": "刀杀 (badge_knife_1) · 原生动画",
       "file": "icons/crossfire__iconpacks__default__badge_knife_1__native.killfx",
       "atlas": false,
-      "sha256": "750f9f974806ba64ae9294b5ce4418518653fd7ca91342e3818c4a23bf1ffad7",
+      "sha256": "05137bdd875aa651c03991137c511ef561eb0bbf645a0c2bb774259696119e35",
       "original_file": "Assets/GameStyles/crossfire/iconpacks/default/badge_knife_1.png",
       "audio_role": "knife",
       "native_effect": true,
@@ -2855,7 +2855,7 @@
       "name": "刀杀 (badge_knife_2) · 原生动画",
       "file": "icons/crossfire__iconpacks__default__badge_knife_2__native.killfx",
       "atlas": false,
-      "sha256": "7e6bfd679aaae03d905fc4b76eea43e8dc7b7af09dcab3a466b9e879086d0076",
+      "sha256": "3ce12188b87ab45108a3142ca9295bddcbc5803bc17ab025d0852cf1935cc924",
       "original_file": "Assets/GameStyles/crossfire/iconpacks/default/badge_knife_2.png",
       "audio_role": "knife",
       "native_effect": true,
@@ -2868,7 +2868,7 @@
       "name": "刀杀 (badge_knife_3) · 原生动画",
       "file": "icons/crossfire__iconpacks__default__badge_knife_3__native.killfx",
       "atlas": false,
-      "sha256": "e9e6d28282d17a0f459d71cd91287e7d61a8ee2b9cf5c92ec092d0ec96e185b6",
+      "sha256": "85f011c1ca8f4ac4a229d9c202d08846c23a312403b60a5de9680fb494d415ce",
       "original_file": "Assets/GameStyles/crossfire/iconpacks/default/badge_knife_3.png",
       "audio_role": "knife",
       "native_effect": true,
@@ -2881,7 +2881,7 @@
       "name": "badge_multi1 · 原生动画",
       "file": "icons/crossfire__iconpacks__default__badge_multi1__native.killfx",
       "atlas": false,
-      "sha256": "38e2db153f72d75663fd74e85d5ea5f1060355d0378b18031072547e5864b7b7",
+      "sha256": "17cb32c0d47bf0cc17eb32d70e7aad73973a5f68ba6cc549c0b519e28fac24a5",
       "original_file": "Assets/GameStyles/crossfire/iconpacks/default/badge_multi1.png",
       "native_effect": true,
       "animation_type": "pop"
@@ -2893,7 +2893,7 @@
       "name": "badge_multi2 · 原生动画",
       "file": "icons/crossfire__iconpacks__default__badge_multi2__native.killfx",
       "atlas": false,
-      "sha256": "bedb34f9eb50b0147fb1e99eb8fb3dc75a289d63c6892286953cdf89a829b8f3",
+      "sha256": "60aa7ef8164ca399c2b1013c84edaab16a39783fe7c2424fbee31e4b81b87cba",
       "original_file": "Assets/GameStyles/crossfire/iconpacks/default/badge_multi2.png",
       "native_effect": true,
       "animation_type": "pop"
@@ -2905,7 +2905,7 @@
       "name": "badge_multi3 · 原生动画",
       "file": "icons/crossfire__iconpacks__default__badge_multi3__native.killfx",
       "atlas": false,
-      "sha256": "58e16d64629c2e1dc2a92a4e8607f62393b8a51e2afef922510eb9e57fea5001",
+      "sha256": "5b8399cfb956423666390e6834d4e0477e44c70d53d1e3a3cd6170fa7cffc285",
       "original_file": "Assets/GameStyles/crossfire/iconpacks/default/badge_multi3.png",
       "native_effect": true,
       "animation_type": "pop"
@@ -2917,7 +2917,7 @@
       "name": "badge_multi4 · 原生动画",
       "file": "icons/crossfire__iconpacks__default__badge_multi4__native.killfx",
       "atlas": false,
-      "sha256": "5f2743057fe6f42d18450491c6226f9c6c4d7611270e51b48ee9be1c175e01a7",
+      "sha256": "b86e85086f055074d7b99a214b036fe3cd974becaa001c61df018acad6762f24",
       "original_file": "Assets/GameStyles/crossfire/iconpacks/default/badge_multi4.png",
       "native_effect": true,
       "animation_type": "pop"
@@ -2929,7 +2929,7 @@
       "name": "badge_multi5 · 原生动画",
       "file": "icons/crossfire__iconpacks__default__badge_multi5__native.killfx",
       "atlas": false,
-      "sha256": "a664b16aa98cf4fd095abc9b31b5414fda8a44e51e05f24e797cc093653ef233",
+      "sha256": "b4278c5827490809947aa424cc4780a083d3469e46b409fd4f527a1e7da55df3",
       "original_file": "Assets/GameStyles/crossfire/iconpacks/default/badge_multi5.png",
       "native_effect": true,
       "animation_type": "pop"
@@ -2941,7 +2941,7 @@
       "name": "badge_multi6 · 原生动画",
       "file": "icons/crossfire__iconpacks__default__badge_multi6__native.killfx",
       "atlas": false,
-      "sha256": "441554ebeae220d9453b1095cd7b5bab24bc7c8503c94688353b5533c2c1236c",
+      "sha256": "ce5f5eaffb74d23e1d893cadd47dd96e491e0fcf53bbd0edf17e695dc1b7e71a",
       "original_file": "Assets/GameStyles/crossfire/iconpacks/default/badge_multi6.png",
       "native_effect": true,
       "animation_type": "pop"
@@ -2953,7 +2953,7 @@
       "name": "badge_scout1 · 原生动画",
       "file": "icons/crossfire__iconpacks__default__badge_scout1__native.killfx",
       "atlas": false,
-      "sha256": "7bab662761b3d2e2ebf7431b23a4d742b04806acf3f72912f628500fe37a5d14",
+      "sha256": "59d3a356a22bb464acbe222ee540f9dce9db9f2ef071ef32db15b7c1d37cadf8",
       "original_file": "Assets/GameStyles/crossfire/iconpacks/default/badge_scout1.png",
       "native_effect": true,
       "animation_type": "pop"
@@ -2965,7 +2965,7 @@
       "name": "badge_scout2 · 原生动画",
       "file": "icons/crossfire__iconpacks__default__badge_scout2__native.killfx",
       "atlas": false,
-      "sha256": "cb20ae111b016929b0ee3e1dd8bd0fad160114434faa5cb803438438acc22331",
+      "sha256": "07edd7551e34de9773f9e87313045c0032a4cd39c1012a6ca74cdb6ad16fb0f4",
       "original_file": "Assets/GameStyles/crossfire/iconpacks/default/badge_scout2.png",
       "native_effect": true,
       "animation_type": "pop"
@@ -2977,7 +2977,7 @@
       "name": "badge_scout3 · 原生动画",
       "file": "icons/crossfire__iconpacks__default__badge_scout3__native.killfx",
       "atlas": false,
-      "sha256": "e2ed6ec1b72b279ab257f236e2274aece6c7af82f40ad4dc594bc7953058ec5c",
+      "sha256": "1cd06aaf2845bb4d2f20075fa7b683d2905f52bec8a12c0f1f3b6679c1672076",
       "original_file": "Assets/GameStyles/crossfire/iconpacks/default/badge_scout3.png",
       "native_effect": true,
       "animation_type": "pop"
@@ -2989,7 +2989,7 @@
       "name": "badge_sniper1 · 原生动画",
       "file": "icons/crossfire__iconpacks__default__badge_sniper1__native.killfx",
       "atlas": false,
-      "sha256": "cdf4552fa5f270c5a95f7eb60168f9f0b174d24fbf598e4be16e675b39a08c7d",
+      "sha256": "ccf8a548cdc490829462c024315242247d50e8126837adf68191341e2149399f",
       "original_file": "Assets/GameStyles/crossfire/iconpacks/default/badge_sniper1.png",
       "native_effect": true,
       "animation_type": "pop"
@@ -3001,7 +3001,7 @@
       "name": "badge_sniper2 · 原生动画",
       "file": "icons/crossfire__iconpacks__default__badge_sniper2__native.killfx",
       "atlas": false,
-      "sha256": "b04ac11f1c8a54c93c7e0dc40bf4ddd993a34fa3e54884819e40beba3078ef0d",
+      "sha256": "f0069b95b1e083a742b4a5fc3ff5869dcf7d47c96828676601512e5094e1bd81",
       "original_file": "Assets/GameStyles/crossfire/iconpacks/default/badge_sniper2.png",
       "native_effect": true,
       "animation_type": "pop"
@@ -3013,7 +3013,7 @@
       "name": "badge_sniper3 · 原生动画",
       "file": "icons/crossfire__iconpacks__default__badge_sniper3__native.killfx",
       "atlas": false,
-      "sha256": "b5dc605413e2fa49f4a96d7207992eea46a01509d5b5ba4bb6497c5402cdc1d6",
+      "sha256": "650c2cd19d6cef51a4e95f848884d940ea05af0dda73682279c36733d3871d4a",
       "original_file": "Assets/GameStyles/crossfire/iconpacks/default/badge_sniper3.png",
       "native_effect": true,
       "animation_type": "pop"
@@ -3025,7 +3025,7 @@
       "name": "firstkill · 原生动画",
       "file": "icons/crossfire__iconpacks__default__firstkill__native.killfx",
       "atlas": false,
-      "sha256": "a15e631693029a65afbe52a5c9fae455a3db1f9962b16cfb1f62322045ee4db5",
+      "sha256": "12935de6dc1ca9f84ff25add1dfbf7647fde4c3c5121ada1d43c9d7377d66e08",
       "original_file": "Assets/GameStyles/crossfire/iconpacks/default/firstkill.png",
       "native_effect": true,
       "animation_type": "pop"
@@ -3037,7 +3037,7 @@
       "name": "killmark_upgrade1 · 原生动画",
       "file": "icons/crossfire__iconpacks__default__killmark_upgrade1__native.killfx",
       "atlas": false,
-      "sha256": "c100fdeeb10cb1501f373e7eae293a67dae44dcf897f025cc1b454a20c2f4e8e",
+      "sha256": "56117d2a77a5816d97690f024876261ecfee53fa456c21d567581cc7b2ac48e6",
       "original_file": "Assets/GameStyles/crossfire/iconpacks/default/killmark_upgrade1.png",
       "native_effect": true,
       "animation_type": "pop"
@@ -3049,7 +3049,7 @@
       "name": "killmark_upgrade2 · 原生动画",
       "file": "icons/crossfire__iconpacks__default__killmark_upgrade2__native.killfx",
       "atlas": false,
-      "sha256": "5fb122766f637f8f9beb22dd731924849577ab6eb5322f44b9feb383612f23fc",
+      "sha256": "fa65e8b69438b4ffc98f754b98f33ac5ffea01cc1a86e35d83ae96acd4f2e5b0",
       "original_file": "Assets/GameStyles/crossfire/iconpacks/default/killmark_upgrade2.png",
       "native_effect": true,
       "animation_type": "pop"
@@ -3061,7 +3061,7 @@
       "name": "killmark_upgrade3 · 原生动画",
       "file": "icons/crossfire__iconpacks__default__killmark_upgrade3__native.killfx",
       "atlas": false,
-      "sha256": "ac790f00ff8fb4fc05123b4f5755ccc446d5f75fcdb1d91dbfc84083c852af20",
+      "sha256": "ff44fc4a7bfb8976fa1345764402ea1f17248327c8e75820d571fd4e740117a8",
       "original_file": "Assets/GameStyles/crossfire/iconpacks/default/killmark_upgrade3.png",
       "native_effect": true,
       "animation_type": "pop"
@@ -3073,7 +3073,7 @@
       "name": "lastkill · 原生动画",
       "file": "icons/crossfire__iconpacks__default__lastkill__native.killfx",
       "atlas": false,
-      "sha256": "92b40ea910a1a872c08aa35eb9785af4a8a97f2b659acfe46222c63f5bd1e82a",
+      "sha256": "521dd062581f8550bbd9dda31d4094a330c9aff923c6e8e01197999e054faead",
       "original_file": "Assets/GameStyles/crossfire/iconpacks/default/lastkill.png",
       "native_effect": true,
       "animation_type": "pop"
@@ -3085,7 +3085,7 @@
       "name": "multi2_fx · 原生动画",
       "file": "icons/crossfire__iconpacks__default__multi2_fx__native.killfx",
       "atlas": false,
-      "sha256": "0e5220e26cfa9a3719b316deb8f8273183d517dbff17bbaa78fa2be639de5d43",
+      "sha256": "52619538895ed018067dbe5da6b84b4a9ced41af290dc6eafedd508482c9757e",
       "original_file": "Assets/GameStyles/crossfire/iconpacks/default/multi2_fx.png",
       "native_effect": true,
       "animation_type": "pop"
@@ -3097,7 +3097,7 @@
       "name": "multi3_fx · 原生动画",
       "file": "icons/crossfire__iconpacks__default__multi3_fx__native.killfx",
       "atlas": false,
-      "sha256": "5d97e20db613957b14b0d220d91a00d78b674c413f4aab95fbf23d6ae57afacf",
+      "sha256": "9f689394cb85d59868a86df31c14e49deb279ebdcc42f9b83286b1a9a989cd77",
       "original_file": "Assets/GameStyles/crossfire/iconpacks/default/multi3_fx.png",
       "native_effect": true,
       "animation_type": "pop"
@@ -3109,7 +3109,7 @@
       "name": "multi4_fx · 原生动画",
       "file": "icons/crossfire__iconpacks__default__multi4_fx__native.killfx",
       "atlas": false,
-      "sha256": "a020eb2afcccd28c1493303d11611360cadc8d41df525265144b6faf6bcd6dfe",
+      "sha256": "1abc0c94c90a3cbea16a31dc899a0380212e9378860e20a6cbcbd9f8b3e072a9",
       "original_file": "Assets/GameStyles/crossfire/iconpacks/default/multi4_fx.png",
       "native_effect": true,
       "animation_type": "pop"
@@ -3121,7 +3121,7 @@
       "name": "multi5_fx · 原生动画",
       "file": "icons/crossfire__iconpacks__default__multi5_fx__native.killfx",
       "atlas": false,
-      "sha256": "c8daa79730539c7bb29a34aa9e121b68bfbcec566767615e397a6e70b2b02067",
+      "sha256": "4b261f34a06f1b350a9e437fd8004f668ad08d24a9f18f1c1b3fe59ddbb739bd",
       "original_file": "Assets/GameStyles/crossfire/iconpacks/default/multi5_fx.png",
       "native_effect": true,
       "animation_type": "pop"
@@ -3133,7 +3133,7 @@
       "name": "multi6_fx · 原生动画",
       "file": "icons/crossfire__iconpacks__default__multi6_fx__native.killfx",
       "atlas": false,
-      "sha256": "da88e9adacbe275f149be657caf72ecf686662292c34c1dc332a58d0bd3f4b5a",
+      "sha256": "dbc2bdc77c874cff2acdd97c891bc4c5f010c427b0a98125890784f7164cf279",
       "original_file": "Assets/GameStyles/crossfire/iconpacks/default/multi6_fx.png",
       "native_effect": true,
       "animation_type": "pop"
@@ -3145,7 +3145,7 @@
       "name": "pack_head · 原生动画",
       "file": "icons/crossfire__iconpacks__default__pack_head__native.killfx",
       "atlas": false,
-      "sha256": "2e892d5aee86c67276051231717399e3e198a2ee1c427eb321c3b329908734f0",
+      "sha256": "0a603b4306f50f7bfce1d686839a93b0b99387a5b2fce88881fc4f39fae7e6bc",
       "original_file": "Assets/GameStyles/crossfire/iconpacks/default/pack_head.png",
       "native_effect": true,
       "animation_type": "pop"
@@ -3157,7 +3157,7 @@
       "name": "1 · 原生动画",
       "file": "icons/custommodule__iconpacks__custommodule__1__native.killfx",
       "atlas": false,
-      "sha256": "f38b37069bf39db23ad30e02fb8fdc1c1a078775206554280cd240d52f77a3ef",
+      "sha256": "ab5fa8526ff86fe84502b9c934378a06f7a7c9d274768aedc14a6254437bb73f",
       "original_file": "Assets/GameStyles/custommodule/iconpacks/custommodule/1.png",
       "native_effect": true,
       "animation_type": "pop"
@@ -3169,7 +3169,7 @@
       "name": "2 · 原生动画",
       "file": "icons/custommodule__iconpacks__custommodule__2__native.killfx",
       "atlas": false,
-      "sha256": "b72875a1a3fe0ee2690340fee84f5583e9e1aab2080b3f7ec0893cb06c809a67",
+      "sha256": "183fe90df6058274e8a0410196781c7599c0455ac2a6e2fe6ce5ec5b7e438fe8",
       "original_file": "Assets/GameStyles/custommodule/iconpacks/custommodule/2.png",
       "native_effect": true,
       "animation_type": "pop"
@@ -3181,7 +3181,7 @@
       "name": "3 · 原生动画",
       "file": "icons/custommodule__iconpacks__custommodule__3__native.killfx",
       "atlas": false,
-      "sha256": "91e1d0eb606539021398603e2d48919154ed1e9eee24a525ad7f71b9a8ebde0f",
+      "sha256": "db53fc2d2f9cde3f208cb32de38e5c9411d1bb34d7ed23ce3386396c5edf5859",
       "original_file": "Assets/GameStyles/custommodule/iconpacks/custommodule/3.png",
       "native_effect": true,
       "animation_type": "pop"
@@ -3193,7 +3193,7 @@
       "name": "4 · 原生动画",
       "file": "icons/custommodule__iconpacks__custommodule__4__native.killfx",
       "atlas": false,
-      "sha256": "3e4e5663a24d1c5d0e3baa81a2e9c09148a39a0026d3ed9cae18044b61413e18",
+      "sha256": "93be85d28fd5910bf0902b4c5242fa8a67faf624f4229f08282c77d9d505dcb5",
       "original_file": "Assets/GameStyles/custommodule/iconpacks/custommodule/4.png",
       "native_effect": true,
       "animation_type": "pop"
@@ -3205,7 +3205,7 @@
       "name": "5 · 原生动画",
       "file": "icons/custommodule__iconpacks__custommodule__5__native.killfx",
       "atlas": false,
-      "sha256": "9c582eb9181fecc2c07ae525307c98d6486cdd58f4077aafe9ef1c0ad288c473",
+      "sha256": "bdaf69e94a2cd49140925791e4bbc781f304954c2105e123664da260a1641b8e",
       "original_file": "Assets/GameStyles/custommodule/iconpacks/custommodule/5.png",
       "native_effect": true,
       "animation_type": "pop"
@@ -3217,7 +3217,7 @@
       "name": "pack_head · 原生动画",
       "file": "icons/custommodule__iconpacks__custommodule__pack_head__native.killfx",
       "atlas": false,
-      "sha256": "1dd3886991d9f5dac67d2590b94413f3d34425999b5f6d994173fde1e25f4bcc",
+      "sha256": "d7b51d5885c94eb94b696dd3d667d152cc0f1d25771831c1af9efd02015b00e2",
       "original_file": "Assets/GameStyles/custommodule/iconpacks/custommodule/pack_head.webp",
       "native_effect": true,
       "animation_type": "pop"
@@ -3229,7 +3229,7 @@
       "name": "animals · 原生动画",
       "file": "icons/dagoujiao__iconpacks__dagoujiao_animals__animals__native.killfx",
       "atlas": false,
-      "sha256": "492b0ddeab4aa269136eb9a3e6e197951a0f7095b1d46456d60bc2183220057a",
+      "sha256": "391d7c6e116bbdbf70cbcdd46a8dbd76381eff383b6244281faacfcc14b4dfd9",
       "original_file": "Assets/GameStyles/dagoujiao/iconpacks/dagoujiao_animals/animals.jpg",
       "native_effect": true,
       "animation_type": "pop"
@@ -3241,7 +3241,7 @@
       "name": "common · 原生动画",
       "file": "icons/dagoujiao__killconfirm__textures__common__native.killfx",
       "atlas": false,
-      "sha256": "613362546730f33195c676889ceb5921ccbd4a4bf11aed3383ddfaf6d38205e8",
+      "sha256": "5409425b6bdea771335218a63ce6b24c65187fbc0971b2b174e47416cffe63c7",
       "original_file": "Assets/GameStyles/dagoujiao/killconfirm/textures/common.png",
       "native_effect": true,
       "animation_type": "pop"
@@ -3253,7 +3253,7 @@
       "name": "dog_pack · 原生动画",
       "file": "icons/dagoujiao__killconfirm__textures__dog_pack__native.killfx",
       "atlas": false,
-      "sha256": "81cfa0639fad1a880e587f92ca71663bd628a09a95b3440a6cdc4ba2fd40ddad",
+      "sha256": "e580026467b5e57d2d90b09d44d0b6a8020483051428597340b7765e06719c01",
       "original_file": "Assets/GameStyles/dagoujiao/killconfirm/textures/dog_pack.jpg",
       "native_effect": true,
       "animation_type": "pop"
@@ -3265,7 +3265,7 @@
       "name": "earth_dog · 原生动画",
       "file": "icons/dagoujiao__killconfirm__textures__earth_dog__native.killfx",
       "atlas": false,
-      "sha256": "8a4a89eb0d741ab48ea360bf35695f1a9fd44b121613a618011ebdbde98186c4",
+      "sha256": "4d16c27c69bf356e50e230f873ed6a68184ae2e8fd847f5ede1738e48e84f1af",
       "original_file": "Assets/GameStyles/dagoujiao/killconfirm/textures/earth_dog.jpg",
       "native_effect": true,
       "animation_type": "pop"
@@ -3277,7 +3277,7 @@
       "name": "electric_dog · 原生动画",
       "file": "icons/dagoujiao__killconfirm__textures__electric_dog__native.killfx",
       "atlas": false,
-      "sha256": "af173baa6678ae980daadbc95258dfe3988acde75534e365ce97f554f579d311",
+      "sha256": "e68ff216130158baf616d60fb32b8a5424fc51931c22f6db831e6acf73bee58f",
       "original_file": "Assets/GameStyles/dagoujiao/killconfirm/textures/electric_dog.jpg",
       "native_effect": true,
       "animation_type": "pop"
@@ -3289,7 +3289,7 @@
       "name": "epic · 原生动画",
       "file": "icons/dagoujiao__killconfirm__textures__epic__native.killfx",
       "atlas": false,
-      "sha256": "3cc216259b3282aa1f15573fe7f02f6cbc09159edf149345bf6e20c2e066b7c4",
+      "sha256": "88a52e5da68473ffaf6541cfdd2fef1667333fe6e9d446a3136a5a73d287edad",
       "original_file": "Assets/GameStyles/dagoujiao/killconfirm/textures/epic.jpg",
       "native_effect": true,
       "animation_type": "pop"
@@ -3301,7 +3301,7 @@
       "name": "fire_dog · 原生动画",
       "file": "icons/dagoujiao__killconfirm__textures__fire_dog__native.killfx",
       "atlas": false,
-      "sha256": "3a4f6c4f4f9f3361f581b5cbacc91ab4d303b02e15acd904b06e51e66b033843",
+      "sha256": "3610d95ed81e2afb0053935b70e9cf8681998af2b4e89ce7600729fff1555c77",
       "original_file": "Assets/GameStyles/dagoujiao/killconfirm/textures/fire_dog.jpg",
       "native_effect": true,
       "animation_type": "pop"
@@ -3313,7 +3313,7 @@
       "name": "gun_dog · 原生动画",
       "file": "icons/dagoujiao__killconfirm__textures__gun_dog__native.killfx",
       "atlas": false,
-      "sha256": "110035636cea6a1da532cee69e624ec16c2a00b0d8c06ac18aa93655ca8771ec",
+      "sha256": "47680c9f9c910de7d719d6777d8833e465f9a3140651fc3432db0512efe946ce",
       "original_file": "Assets/GameStyles/dagoujiao/killconfirm/textures/gun_dog.jpg",
       "native_effect": true,
       "animation_type": "pop"
@@ -3325,7 +3325,7 @@
       "name": "爆头 (headshot) · 原生动画",
       "file": "icons/dagoujiao__killconfirm__textures__headshot__native.killfx",
       "atlas": false,
-      "sha256": "cf0f0010930125e41795c1205844ed77317d22f00b7006167e5562ec32ebadac",
+      "sha256": "e339a15ad2c23f1b439dcc3cb6599094187b5d6923a7ba9e3ca7da7d02c44f96",
       "original_file": "Assets/GameStyles/dagoujiao/killconfirm/textures/headshot.png",
       "audio_role": "headshot",
       "native_effect": true,
@@ -3338,7 +3338,7 @@
       "name": "ice_dog · 原生动画",
       "file": "icons/dagoujiao__killconfirm__textures__ice_dog__native.killfx",
       "atlas": false,
-      "sha256": "3251ee6537cd1c1f1e2b83ff048c4b9a0325a908018f32e9d366fa1b28bda416",
+      "sha256": "8b1a802224398fe5ccc7065d8602a51c601a3339bf2e38cd90014bb21ef202a1",
       "original_file": "Assets/GameStyles/dagoujiao/killconfirm/textures/ice_dog.jpg",
       "native_effect": true,
       "animation_type": "pop"
@@ -3350,7 +3350,7 @@
       "name": "logo · 原生动画",
       "file": "icons/dagoujiao__killconfirm__textures__logo__native.killfx",
       "atlas": false,
-      "sha256": "120e6252fbacf8c0a6f9131ae288f3a2d4b0104f60cd01a725dcd63f81fa839a",
+      "sha256": "87056bfbe3b652368fb344ed94e84fc085fcd6ef45417eed2053ebd3537481bb",
       "original_file": "Assets/GameStyles/dagoujiao/killconfirm/textures/logo.jpg",
       "native_effect": true,
       "animation_type": "pop"
@@ -3362,7 +3362,7 @@
       "name": "no_bark · 原生动画",
       "file": "icons/dagoujiao__killconfirm__textures__no_bark__native.killfx",
       "atlas": false,
-      "sha256": "1ebfa9ab21bbcd019fec9aaed2347b70f2ce9af06f299e7487f5f0de4f6a8dc1",
+      "sha256": "16a43691c48f695d176d6a1cfcc2bcac6fe2a6eb215275dc1145e43147dafe61",
       "original_file": "Assets/GameStyles/dagoujiao/killconfirm/textures/no_bark.png",
       "native_effect": true,
       "animation_type": "pop"
@@ -3374,7 +3374,7 @@
       "name": "old_dog · 原生动画",
       "file": "icons/dagoujiao__killconfirm__textures__old_dog__native.killfx",
       "atlas": false,
-      "sha256": "04519a65d9d41866f26aea56c5631de19a14f751b6c6b9e1dfa70e70714e13e1",
+      "sha256": "87852a0ca42bc32105545445d0c544cc7a131eaf4d6a43c57fc08dd38198115b",
       "original_file": "Assets/GameStyles/dagoujiao/killconfirm/textures/old_dog.jpg",
       "native_effect": true,
       "animation_type": "pop"
@@ -3386,7 +3386,7 @@
       "name": "old_dog_bark · 原生动画",
       "file": "icons/dagoujiao__killconfirm__textures__old_dog_bark__native.killfx",
       "atlas": false,
-      "sha256": "c700ac111aa74293b3c7dbe0a8442ba8cec7901e498ea7bca8b13202c68f4578",
+      "sha256": "627ad4119b506d7a53cd506274ba4c74a1e990f86ca88cea4e1241b1ac85a3ef",
       "original_file": "Assets/GameStyles/dagoujiao/killconfirm/textures/old_dog_bark.jpg",
       "native_effect": true,
       "animation_type": "pop"
@@ -3398,7 +3398,7 @@
       "name": "red_dog · 原生动画",
       "file": "icons/dagoujiao__killconfirm__textures__red_dog__native.killfx",
       "atlas": false,
-      "sha256": "1b94e530dcd4b4e62106f9c1358019ae6529848c46d262d3d4781befd3901230",
+      "sha256": "af1457efabebb157a1f517227d9ca3a21cada426ed76efa76d6f2ddf702afed5",
       "original_file": "Assets/GameStyles/dagoujiao/killconfirm/textures/red_dog.jpg",
       "native_effect": true,
       "animation_type": "pop"
@@ -3410,7 +3410,7 @@
       "name": "scary_dog · 原生动画",
       "file": "icons/dagoujiao__killconfirm__textures__scary_dog__native.killfx",
       "atlas": false,
-      "sha256": "e15faa5dc332d1b2ab17d0d637f78c899bf383b2113e1bca85654388d40a5be6",
+      "sha256": "058ddc2b2de94813dbc0b30adfbabff8cc6ad8b40e3586f186ee5e2e4c9d79c4",
       "original_file": "Assets/GameStyles/dagoujiao/killconfirm/textures/scary_dog.jpg",
       "native_effect": true,
       "animation_type": "pop"
@@ -3422,7 +3422,7 @@
       "name": "sword_dog · 原生动画",
       "file": "icons/dagoujiao__killconfirm__textures__sword_dog__native.killfx",
       "atlas": false,
-      "sha256": "e931b40fb43aee44c3ce3071a4463e843de1a3a080d7c00cc9f0a10b602bd9b9",
+      "sha256": "b10048e7cd86bff383bc2db235be884e5875513315d1d07c3007c9e096f936ce",
       "original_file": "Assets/GameStyles/dagoujiao/killconfirm/textures/sword_dog.jpg",
       "native_effect": true,
       "animation_type": "pop"
@@ -3434,7 +3434,7 @@
       "name": "killicon_df_capture · 原生动画",
       "file": "icons/deltaforce__killconfirm__textures__killicon_df_capture__native.killfx",
       "atlas": false,
-      "sha256": "6cfa41b1145c47e1b81db30401e97716230ad9db7f3da700ff76dc6ceadecf40",
+      "sha256": "c56c6680df7d71c8a90cec4044a68c5f7fed661bb9da8b8df321d8e1ddc993b7",
       "original_file": "Assets/GameStyles/deltaforce/killconfirm/textures/killicon_df_capture.png",
       "native_effect": true,
       "animation_type": "pop"
@@ -3446,7 +3446,7 @@
       "name": "普通击杀 (killicon_df_default) · 原生动画",
       "file": "icons/deltaforce__killconfirm__textures__killicon_df_default__native.killfx",
       "atlas": false,
-      "sha256": "f86ae5514f61fdb92b4c7358903d76509322e38e0e90123238f7aceded7adb84",
+      "sha256": "0cf54ffe2e3ee005d87fd40e25795e72545600da53c26562165c58917b534563",
       "original_file": "Assets/GameStyles/deltaforce/killconfirm/textures/killicon_df_default.png",
       "native_effect": true,
       "animation_type": "pop"
@@ -3458,7 +3458,7 @@
       "name": "爆头 (killicon_df_headshot) · 原生动画",
       "file": "icons/deltaforce__killconfirm__textures__killicon_df_headshot__native.killfx",
       "atlas": false,
-      "sha256": "9510ee3c88176c4d5274535845eb9f61f15ab85acdfd6360126dcbbea1b6ee4a",
+      "sha256": "d6881be86f02c94d11c03961bfde7c387f0fa3a38e84d7fd3d5b7acffa06d3fe",
       "original_file": "Assets/GameStyles/deltaforce/killconfirm/textures/killicon_df_headshot.png",
       "audio_role": "headshot",
       "native_effect": true,
@@ -3471,7 +3471,7 @@
       "name": "助攻 (killicon_scrolling_assist) · 原生动画",
       "file": "icons/deltaforce__killconfirm__textures__killicon_scrolling_assist__native.killfx",
       "atlas": false,
-      "sha256": "4d5afb2f379876e6a9de81e4eff6e01705558ac03a88c2db7d102cf0700e1b19",
+      "sha256": "5941cd200c6a59944cde42b8cfbd93ae9c60bd134a02cd0b07d929d5e0672fab",
       "original_file": "Assets/GameStyles/deltaforce/killconfirm/textures/killicon_scrolling_assist.png",
       "audio_role": "assist",
       "native_effect": true,
@@ -3484,7 +3484,7 @@
       "name": "1kill · 原生动画",
       "file": "icons/doubao__killconfirm__textures__1kill__native.killfx",
       "atlas": false,
-      "sha256": "3dcb8e5c84e089509f0fcdb467eb235f217031830ade20043c781b8b342819a1",
+      "sha256": "ac9b5c3f65b6e1fe45a5f1c66ce389c1a8c510047f5bdae1dad7077cd7a7ac45",
       "original_file": "Assets/GameStyles/doubao/killconfirm/textures/1kill.png",
       "native_effect": true,
       "animation_type": "pop"
@@ -3496,7 +3496,7 @@
       "name": "2kill · 原生动画",
       "file": "icons/doubao__killconfirm__textures__2kill__native.killfx",
       "atlas": false,
-      "sha256": "4f19826399ac10a483b6f22a79e51ef9dd371aea6608b512cc9f5a3a5bc304c4",
+      "sha256": "a22c3a6b42c2843c6ce1e77f4655a4bb3fc73960cb55e734170aafbea2805aaa",
       "original_file": "Assets/GameStyles/doubao/killconfirm/textures/2kill.png",
       "native_effect": true,
       "animation_type": "pop"
@@ -3508,7 +3508,7 @@
       "name": "3kill · 原生动画",
       "file": "icons/doubao__killconfirm__textures__3kill__native.killfx",
       "atlas": false,
-      "sha256": "b43106aa8d44a9f36034ec658729ec8aaf3831b6076410365b3e248058196b1d",
+      "sha256": "054206dba47c4bd9da09195381f942386bd03c684eea74a87e9ceafc31e88c18",
       "original_file": "Assets/GameStyles/doubao/killconfirm/textures/3kill.png",
       "native_effect": true,
       "animation_type": "pop"
@@ -3520,7 +3520,7 @@
       "name": "4kill · 原生动画",
       "file": "icons/doubao__killconfirm__textures__4kill__native.killfx",
       "atlas": false,
-      "sha256": "3445a30ed1b9511e9519f1c04e59143819baef35ac6064e45909ead935fe85fc",
+      "sha256": "8e877f84f9d58b01b7486d9b3fa69672f0bd55df0469753f0c42197c0e92d1a2",
       "original_file": "Assets/GameStyles/doubao/killconfirm/textures/4kill.png",
       "native_effect": true,
       "animation_type": "pop"
@@ -3532,7 +3532,7 @@
       "name": "5kill · 原生动画",
       "file": "icons/doubao__killconfirm__textures__5kill__native.killfx",
       "atlas": false,
-      "sha256": "8c8818855478f7b3c7908b89ff86697371946a2a3a9a01f2d52515a4cd87c2b0",
+      "sha256": "c616c69cd607c70abcd47cd624b3e625731377d5bb808e7d320dacfa8f5e96c4",
       "original_file": "Assets/GameStyles/doubao/killconfirm/textures/5kill.png",
       "native_effect": true,
       "animation_type": "pop"
@@ -3544,7 +3544,7 @@
       "name": "flash · 原生动画",
       "file": "icons/doubao__killconfirm__textures__flash__native.killfx",
       "atlas": false,
-      "sha256": "c8aa67754a424aca55512492d48e80135ad5588c6cfa81872c43fbfb299cde8e",
+      "sha256": "8cf03f6db560545e20ebabe11c96a52a990c222f1d6daa60b2a751c84c51ac32",
       "original_file": "Assets/GameStyles/doubao/killconfirm/textures/flash.png",
       "native_effect": true,
       "animation_type": "pop"
@@ -3556,7 +3556,7 @@
       "name": "crosshair · 原生动画",
       "file": "icons/modernwarfare2019__killconfirm__textures__crosshair__native.killfx",
       "atlas": false,
-      "sha256": "a763bb9d46c49e6ec2ad99ba435f83474a1ab3f21aa93d84a4cb2de7fdca8bcd",
+      "sha256": "9837a0d6944e74548eded2f2e99a448402b5949db35fe98d93edae77d20ba57a",
       "original_file": "Assets/GameStyles/modernwarfare2019/killconfirm/textures/crosshair.png",
       "native_effect": true,
       "animation_type": "slide"
@@ -3568,7 +3568,7 @@
       "name": "huiguangcod · 原生动画",
       "file": "icons/modernwarfare2019__killconfirm__textures__huiguangcod__native.killfx",
       "atlas": false,
-      "sha256": "118619944f8d09dbe723b99cb7af7b29eea8d81d16972e9c722fc53c44857965",
+      "sha256": "56d963eabdeb0df75debb344ac29c4710bf26f13475b34eab42bc6ea87626df5",
       "original_file": "Assets/GameStyles/modernwarfare2019/killconfirm/textures/huiguangcod.png",
       "native_effect": true,
       "animation_type": "slide"
@@ -3580,7 +3580,7 @@
       "name": "killcon · 原生动画",
       "file": "icons/modernwarfare2019__killconfirm__textures__killcon__native.killfx",
       "atlas": false,
-      "sha256": "83cc9a221bc6c8b8494f4ab4fdeb95dc14995fa560cdcaa7d2e2511275915fad",
+      "sha256": "392d2b122accf44e3c4d8a92544f5dae4544a59cdd09feae62507423e85e43b9",
       "original_file": "Assets/GameStyles/modernwarfare2019/killconfirm/textures/killcon.png",
       "native_effect": true,
       "animation_type": "slide"
@@ -3592,7 +3592,7 @@
       "name": "pack_head · 原生动画",
       "file": "icons/modernwarfare2019__killconfirm__textures__pack_head__native.killfx",
       "atlas": false,
-      "sha256": "cccede9644e9dd77a41d9a7a85bfdea398bdbd3d591488dc097ac6072e01a3ed",
+      "sha256": "ec38ad016bfd43dcee0ff3c26b2ef5c6345169d378ea51f8cd0f888c289effd5",
       "original_file": "Assets/GameStyles/modernwarfare2019/killconfirm/textures/pack_head.png",
       "native_effect": true,
       "animation_type": "slide"
@@ -3604,7 +3604,7 @@
       "name": "crosshair_kill · 原生动画",
       "file": "icons/overwatch__killconfirm__textures__crosshair_kill__native.killfx",
       "atlas": false,
-      "sha256": "3d28b507e4a5025e975435adb11dd1b76e5f4253273bbebb03d1a59c27f08d76",
+      "sha256": "45ed675a063f521746999c0a0a7dee3c085bd2d1d532c781a08dbe5dba4480de",
       "original_file": "Assets/GameStyles/overwatch/killconfirm/textures/crosshair_kill.png",
       "native_effect": true,
       "animation_type": "pop"
@@ -3616,7 +3616,7 @@
       "name": "kill_effect_sheet · 原生动画",
       "file": "icons/overwatch__killconfirm__textures__kill_effect_sheet__native.killfx",
       "atlas": false,
-      "sha256": "1d96de5797e6a381e4e5187dfcda062ac75d597a224583ed27fad7a4c91ca552",
+      "sha256": "45ef12a42ff82c348dcd441dcd26c7ac72a0f7e49127786348772c8df49b7d8a",
       "original_file": "Assets/GameStyles/overwatch/killconfirm/textures/kill_effect_sheet.png",
       "native_effect": true,
       "animation_type": "pop"
@@ -3628,7 +3628,7 @@
       "name": "kill_icon_white · 原生动画",
       "file": "icons/overwatch__killconfirm__textures__kill_icon_white__native.killfx",
       "atlas": false,
-      "sha256": "88caf66a37df4ec37e7203f1452fd62bac5e224c6a3628af0eafb5c768e87d71",
+      "sha256": "a2687966fc7d385ef97c700f47ca44e064cbb81853bb8ac27ca90753c52cc642",
       "original_file": "Assets/GameStyles/overwatch/killconfirm/textures/kill_icon_white.png",
       "native_effect": true,
       "animation_type": "pop"
@@ -3640,7 +3640,7 @@
       "name": "kill_skull · 原生动画",
       "file": "icons/overwatch__killconfirm__textures__kill_skull__native.killfx",
       "atlas": false,
-      "sha256": "aa301d275b6edf1de229a36a72e5add958baaa09edb8d8a3d36ae9eceda027f6",
+      "sha256": "37d227c8651e045ee57fcc9cef47ef9536a93aca8470911ea99750ae306c8238",
       "original_file": "Assets/GameStyles/overwatch/killconfirm/textures/kill_skull.png",
       "native_effect": true,
       "animation_type": "pop"
@@ -3652,7 +3652,7 @@
       "name": "preview · 原生动画",
       "file": "icons/overwatch__killconfirm__textures__preview__native.killfx",
       "atlas": false,
-      "sha256": "9ba872caa897a73d33d6e46b41a457f65973a01dc71056a71eadd9d73669ee90",
+      "sha256": "07eda646fc5e8d217596b9e6d24e37e5207dcb7cc49c4ab729436901da745da7",
       "original_file": "Assets/GameStyles/overwatch/killconfirm/textures/preview.png",
       "native_effect": true,
       "animation_type": "pop"
@@ -3664,7 +3664,7 @@
       "name": "助攻 (killicon_scrolling_assist) · 原生动画",
       "file": "icons/pubg__killconfirm__textures__killicon_scrolling_assist__native.killfx",
       "atlas": false,
-      "sha256": "b9d32c44da5b75cf4017dee97bf49859d3bb2160fde2e0781908a54df9f06206",
+      "sha256": "a967c1072155132db98f0b362114f6b1611ebbc46a4d51014ff0273f6f5441c2",
       "original_file": "Assets/GameStyles/pubg/killconfirm/textures/killicon_scrolling_assist.png",
       "audio_role": "assist",
       "native_effect": true,
@@ -3677,7 +3677,7 @@
       "name": "killicon_scrolling_crit · 原生动画",
       "file": "icons/pubg__killconfirm__textures__killicon_scrolling_crit__native.killfx",
       "atlas": false,
-      "sha256": "9fe54588f54ef0ba039b5cf3731e1845e848c285ce8e07d3fd59d91d6b7416d8",
+      "sha256": "1b9bab269b90a1cf06720168b4b98d575d6c18e5e970f557689a706fa445f8a4",
       "original_file": "Assets/GameStyles/pubg/killconfirm/textures/killicon_scrolling_crit.png",
       "native_effect": true,
       "animation_type": "slide"
@@ -3689,7 +3689,7 @@
       "name": "普通击杀 (killicon_scrolling_default) · 原生动画",
       "file": "icons/pubg__killconfirm__textures__killicon_scrolling_default__native.killfx",
       "atlas": false,
-      "sha256": "ee2d66fe689d42cb2d2402f69ce0da4c796cd30f812e10b853caece39d1d53a0",
+      "sha256": "50bbe0a246895ee0e7bdcee75dd7834ea5c7faa2a932f72a390225420d928e4a",
       "original_file": "Assets/GameStyles/pubg/killconfirm/textures/killicon_scrolling_default.png",
       "native_effect": true,
       "animation_type": "slide"
@@ -3701,7 +3701,7 @@
       "name": "爆炸击杀 (killicon_scrolling_explosion) · 原生动画",
       "file": "icons/pubg__killconfirm__textures__killicon_scrolling_explosion__native.killfx",
       "atlas": false,
-      "sha256": "6eaf6d57b579793759f07007c7f0d304a3bb95055df045d9acd6a16165393ea5",
+      "sha256": "63a98bc9f1c3cc6357c33bb691a1ccad5b95e35f7f1400f5d617980e30815e63",
       "original_file": "Assets/GameStyles/pubg/killconfirm/textures/killicon_scrolling_explosion.png",
       "native_effect": true,
       "animation_type": "slide"
@@ -3713,7 +3713,7 @@
       "name": "爆头 (killicon_scrolling_headshot) · 原生动画",
       "file": "icons/pubg__killconfirm__textures__killicon_scrolling_headshot__native.killfx",
       "atlas": false,
-      "sha256": "18e05496d4cf8b582d4506da0f740bcbfe09c46cfdd7524ee17f6c9ba7dc6622",
+      "sha256": "8102a7452be08e16b4ee033dbe22a9164d324c0c983ec6516e16322457007707",
       "original_file": "Assets/GameStyles/pubg/killconfirm/textures/killicon_scrolling_headshot.png",
       "audio_role": "headshot",
       "native_effect": true,
@@ -3726,7 +3726,7 @@
       "name": "Base_Badge_Dissolve · 原生动画",
       "file": "icons/valorant__killconfirm___native__shared__textures__Base_Badge_Dissolve__native.killfx",
       "atlas": false,
-      "sha256": "5ea9698ab6bc9dbca7a2c2b79df16d8d17ae6e2cd5cd11d398b8fcf4a05a6c9f",
+      "sha256": "d45bb25bb805356576f0857e66a13e02f93e721b4c1f31f483794d8d3b93c93a",
       "original_file": "Assets/GameStyles/valorant/killconfirm/_native/shared/textures/Base_Badge_Dissolve.png",
       "native_effect": true,
       "animation_type": "pulse"
@@ -3738,7 +3738,7 @@
       "name": "Base_FrameBG · 原生动画",
       "file": "icons/valorant__killconfirm___native__shared__textures__Base_FrameBG__native.killfx",
       "atlas": false,
-      "sha256": "f6afe2f750f938dd8e52cceb27f1759bf839bace88780f95422636c7fd3b5bdd",
+      "sha256": "5fe7d56427f4ba75233025f04bdf60b4da464d0192f447be5717a57262f0499f",
       "original_file": "Assets/GameStyles/valorant/killconfirm/_native/shared/textures/Base_FrameBG.png",
       "native_effect": true,
       "animation_type": "pulse"
@@ -3750,7 +3750,7 @@
       "name": "Base_FrameDissolve · 原生动画",
       "file": "icons/valorant__killconfirm___native__shared__textures__Base_FrameDissolve__native.killfx",
       "atlas": false,
-      "sha256": "8bbf00f46ed6cd479fa330719fa1d78bc642216121b31ae25ea4227139e12f7f",
+      "sha256": "1683b9913094ed069534ccc556ce60fe112a6ef1e3b4e1c98c366e44c6024106",
       "original_file": "Assets/GameStyles/valorant/killconfirm/_native/shared/textures/Base_FrameDissolve.png",
       "native_effect": true,
       "animation_type": "pulse"
@@ -3762,7 +3762,7 @@
       "name": "爆头 (Base_headshot) · 原生动画",
       "file": "icons/valorant__killconfirm___native__shared__textures__Base_headshot__native.killfx",
       "atlas": false,
-      "sha256": "2c63e0f4a88d707f249fcc0567e8f255704dffaa58509d8fd87a2774ee7b54f7",
+      "sha256": "3eca39ea148b0729bcf2c6f8d891b2e9ef251eb8cfc5392a724fe007dd6835d3",
       "original_file": "Assets/GameStyles/valorant/killconfirm/_native/shared/textures/Base_headshot.png",
       "audio_role": "headshot",
       "native_effect": true,
@@ -3775,7 +3775,7 @@
       "name": "Base_RingBG · 原生动画",
       "file": "icons/valorant__killconfirm___native__shared__textures__Base_RingBG__native.killfx",
       "atlas": false,
-      "sha256": "5b44f31076cec8fa444dc1515d79c551a31ef7c3abc418b02740ae82470f7659",
+      "sha256": "2a753a41456dcd5909fd8f7a145d26b1dbd853fd1c6ac042f9af47f55e7cef4a",
       "original_file": "Assets/GameStyles/valorant/killconfirm/_native/shared/textures/Base_RingBG.png",
       "native_effect": true,
       "animation_type": "pulse"
@@ -3787,7 +3787,7 @@
       "name": "BaseT1_FX · 原生动画",
       "file": "icons/valorant__killconfirm___native__shared__textures__BaseT1_FX__native.killfx",
       "atlas": false,
-      "sha256": "f83e69a2e7f25357126433e4494298ab5f33c237aa94e42086b80091a4a5aff7",
+      "sha256": "ca8b5fa9dfe0e61939b00252a5a643c7705224d228a44b0f0d42a7368accd83f",
       "original_file": "Assets/GameStyles/valorant/killconfirm/_native/shared/textures/BaseT1_FX.png",
       "native_effect": true,
       "animation_type": "pulse"
@@ -3799,7 +3799,7 @@
       "name": "BaseT2_FX · 原生动画",
       "file": "icons/valorant__killconfirm___native__shared__textures__BaseT2_FX__native.killfx",
       "atlas": false,
-      "sha256": "c030b49c77de355523612ec3b32843165edfe8da120781eb30ca25af74e26d3b",
+      "sha256": "371d3e952463bdabba8edf65736a977dc4bfeec656e76f45008b30b8138fc3d6",
       "original_file": "Assets/GameStyles/valorant/killconfirm/_native/shared/textures/BaseT2_FX.png",
       "native_effect": true,
       "animation_type": "pulse"
@@ -3811,7 +3811,7 @@
       "name": "BaseT3_FX · 原生动画",
       "file": "icons/valorant__killconfirm___native__shared__textures__BaseT3_FX__native.killfx",
       "atlas": false,
-      "sha256": "32dffb5d09333bcd211663593b2b7266c4446b2d558ecd219ee285fd18e7b140",
+      "sha256": "a81ebdfa6896951ecd738f0690a8436053c5b77eca2d785d2c099d23a7dcb41b",
       "original_file": "Assets/GameStyles/valorant/killconfirm/_native/shared/textures/BaseT3_FX.png",
       "native_effect": true,
       "animation_type": "pulse"
@@ -3823,7 +3823,7 @@
       "name": "FB_HeroFlame · 原生动画",
       "file": "icons/valorant__killconfirm___native__shared__textures__FB_HeroFlame__native.killfx",
       "atlas": false,
-      "sha256": "82725bdfd45b10c3fc61c99ea4ab9a526f5f0ddf0d9d3ed6e3c17fe5f5d6b0c5",
+      "sha256": "3bee68e853eb77b46457b12418f119a12cfdfc5e8549654557c157e102918fde",
       "original_file": "Assets/GameStyles/valorant/killconfirm/_native/shared/textures/FB_HeroFlame.png",
       "native_effect": true,
       "animation_type": "pulse"
@@ -3835,7 +3835,7 @@
       "name": "FB_Large_Sparks · 原生动画",
       "file": "icons/valorant__killconfirm___native__shared__textures__FB_Large_Sparks__native.killfx",
       "atlas": false,
-      "sha256": "06d7a33bb56ca5e207765392e18488ff6fc483f7afa4c3599387c02f80300fb7",
+      "sha256": "d8dde48e94fad9f18421c91e8dec357dcf8695edc886edf71a84bc82286f572c",
       "original_file": "Assets/GameStyles/valorant/killconfirm/_native/shared/textures/FB_Large_Sparks.png",
       "native_effect": true,
       "animation_type": "pulse"
@@ -3847,7 +3847,7 @@
       "name": "FB_X_Sparks · 原生动画",
       "file": "icons/valorant__killconfirm___native__shared__textures__FB_X_Sparks__native.killfx",
       "atlas": false,
-      "sha256": "ccef83ae4e7b7932a1e39c82c83fd72ec8be24600beaf012d65fb11eb88cd7d7",
+      "sha256": "6844a1f40f38bcccc2d64d38df611b13d2c3d916f4d3646e8ba7d6f97e9dc388",
       "original_file": "Assets/GameStyles/valorant/killconfirm/_native/shared/textures/FB_X_Sparks.png",
       "native_effect": true,
       "animation_type": "pulse"
@@ -3859,7 +3859,7 @@
       "name": "T_Mask_Ramp_TopDown · 原生动画",
       "file": "icons/valorant__killconfirm___native__shared__textures__T_Mask_Ramp_TopDown__native.killfx",
       "atlas": false,
-      "sha256": "254125c28c555090e6b7941ed8d9a2f73201182bf34f30636de3caad76d69500",
+      "sha256": "18d7becea258253912481354d8803b1f504238d6f83191974999e54fdcbbb363",
       "original_file": "Assets/GameStyles/valorant/killconfirm/_native/shared/textures/T_Mask_Ramp_TopDown.png",
       "native_effect": true,
       "animation_type": "pulse"
@@ -3871,7 +3871,7 @@
       "name": "UI_Hud_Killbanner_VignetteFlat · 原生动画",
       "file": "icons/valorant__killconfirm___native__shared__textures__UI_Hud_Killbanner_VignetteFlat__native.killfx",
       "atlas": false,
-      "sha256": "a222ef418f8f5265e58ca0232f426b126a877c00c47d1bf5a361502a5190a148",
+      "sha256": "7e46adc689e68a124dc93f15df10ab2d6c896c7431cf03b91b2a913afcd05cee",
       "original_file": "Assets/GameStyles/valorant/killconfirm/_native/shared/textures/UI_Hud_Killbanner_VignetteFlat.png",
       "native_effect": true,
       "animation_type": "pulse"
@@ -3883,7 +3883,7 @@
       "name": "Base_Emblem · 原生动画",
       "file": "icons/valorant__killconfirm___native__themes__Base__textures__Base_Emblem__native.killfx",
       "atlas": false,
-      "sha256": "ac837fd39785aa51e7ba636690558b0da994217c51601127101bbc56655270fb",
+      "sha256": "94a160c083dd9c47c5a3f1e644426c9077ac2bb78206d9a0021f9a3324185802",
       "original_file": "Assets/GameStyles/valorant/killconfirm/_native/themes/Base/textures/Base_Emblem.png",
       "native_effect": true,
       "animation_type": "pulse"
@@ -3895,7 +3895,7 @@
       "name": "Base_KillPip_Hover · 原生动画",
       "file": "icons/valorant__killconfirm___native__themes__Base__textures__Base_KillPip_Hover__native.killfx",
       "atlas": false,
-      "sha256": "8ed1c6866d16401a97b48d981f66f74383706e2cd5d6266193cfdfd19e82c9b2",
+      "sha256": "34f9f7c96fa54cc10df836a8190c2f0acb7ead08da003daf863e483725913243",
       "original_file": "Assets/GameStyles/valorant/killconfirm/_native/themes/Base/textures/Base_KillPip_Hover.png",
       "native_effect": true,
       "animation_type": "pulse"
@@ -3907,7 +3907,7 @@
       "name": "Base_KillPip_Up · 原生动画",
       "file": "icons/valorant__killconfirm___native__themes__Base__textures__Base_KillPip_Up__native.killfx",
       "atlas": false,
-      "sha256": "65f2e20ae3343bf35e80a13e6a762918bf00dfdd3c6a0fc519676733c95799dd",
+      "sha256": "addbd24ed612a974696a567fe4813bda375697d13e532a6888098c8bd78d56e5",
       "original_file": "Assets/GameStyles/valorant/killconfirm/_native/themes/Base/textures/Base_KillPip_Up.png",
       "native_effect": true,
       "animation_type": "pulse"

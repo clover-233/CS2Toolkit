@@ -50,7 +50,7 @@ def apply_gif_size_default(visual, selected_path=None):
         if visual.get('kill_icon_is_advanced'):
             icons = visual.get('kill_icons_1_5', [])
             if isinstance(icons, list):
-                paths.extend(icon.get('path', '') for icon in icons[:5] if isinstance(icon, dict))
+                paths.extend(icon.get('path', '') for icon in icons[:50] if isinstance(icon, dict))
     if not any(isinstance(path, str) and path.lower().endswith('.gif') for path in paths):
         return False
     visual['kill_icon_width'] = visual['kill_icon_height'] = 320
