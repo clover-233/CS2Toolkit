@@ -835,7 +835,7 @@ class CS2Tool(FluentWindow):
                 self.config_manager.set("current_font_path", self.font_path)
                 self.config_manager.set('font_ui_scale', ui_scale)
                 self.update_home_status()
-                self.show_success("替换成功", f"字体已成功替换为 {result['font_name']}。")
+                self.show_success("字体文件已替换", f"已写入 {result['font_name']}。请完全退出并重新启动 CS2，使字体配置生效。", duration=8000)
             else:
                 self.show_error("替换失败", result['error'])
         except Exception as e:
