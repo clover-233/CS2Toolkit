@@ -3,6 +3,7 @@
 
 import os
 import shutil
+import struct
 from .font_config import FontConfigManager
 from .steam_utils import SteamUtils
 from .resource_originals import ResourceOriginals
@@ -34,8 +35,8 @@ class FontReplacer:
         if not font_path or not os.path.isfile(font_path):
             raise ValueError("请选择有效的字体文件！")
 
-        if not font_path.lower().endswith('.ttf'):
-            raise ValueError("只支持TTF格式的字体文件！")
+        if not font_path.lower().endswith(('.ttf', '.otf', '.ttc')):
+            raise ValueError("只支持TTF/OTF/TTC格式的字体文件！")
 
         return True
 
@@ -77,10 +78,10 @@ class FontReplacer:
         except Exception as e:
             raise Exception(f"复制字体文件失败: {str(e)}")
 
-    def create_fonts_conf(self, fonts_dir, font_name, font_filename):
+    def create_fonts_conf(self, fonts_dir, font_name, font_filename, ui_scale=1.0):
         # 生成fonts.conf文件
         try:
-            conf_content = self.config_manager.generate_fonts_conf(font_name, font_filename)
+            conf_content = self.config_manager.generate_fonts_conf(font_name, font_filename, ui_scale)
             conf_path = os.path.join(fonts_dir, "fonts.conf")
             os.makedirs(fonts_dir, exist_ok=True)
             with open(conf_path, 'w', encoding='utf-8') as f:
@@ -88,17 +89,17 @@ class FontReplacer:
         except Exception as e:
             raise Exception(f"创建fonts.conf文件失败: {str(e)}")
 
-    def update_global_conf(self, conf_path, font_name):
+    def update_global_conf(self, conf_path, font_name, ui_scale=1.0):
         # 更新42-repl-global.conf文件
         try:
-            conf_content = self.config_manager.generate_global_conf(font_name)
+            conf_content = self.config_manager.generate_global_conf(font_name, ui_scale)
             os.makedirs(os.path.dirname(conf_path), exist_ok=True)
             with open(conf_path, 'w', encoding='utf-8') as f:
                 f.write(conf_content)
         except Exception as e:
             raise Exception(f"更新42-repl-global.conf文件失败: {str(e)}")
 
-    def is_font_replacement_intact(self, font_path):
+    def is_font_replacement_intact(self, font_path, ui_scale=1.0):
         if not font_path or not os.path.isfile(font_path):
             return False
 
@@ -111,17 +112,23 @@ class FontReplacer:
         expected_font_path = os.path.join(fonts_dir, font_filename)
         fonts_conf_path = os.path.join(fonts_dir, "fonts.conf")
 
-        return (
-            os.path.isfile(expected_font_path)
-            and os.path.isfile(fonts_conf_path)
-            and os.path.isfile(global_conf_path)
-        )
+        try:
+            name = self.extract_font_name(font_path)
+            return (
+                Path(expected_font_path).read_bytes() == Path(font_path).read_bytes()
+                and Path(fonts_conf_path).read_text(encoding='utf-8')
+                == self.config_manager.generate_fonts_conf(name, font_filename, ui_scale)
+                and Path(global_conf_path).read_text(encoding='utf-8')
+                == self.config_manager.generate_global_conf(name, ui_scale)
+            )
+        except (OSError, UnicodeError):
+            return False
 
-    def ensure_font_replaced(self, font_path, progress_callback=None):
-        if self.is_font_replacement_intact(font_path):
+    def ensure_font_replaced(self, font_path, progress_callback=None, *, ui_scale=1.0):
+        if self.is_font_replacement_intact(font_path, ui_scale):
             return {"success": True, "repaired": False}
 
-        result = self.replace_font(font_path, progress_callback)
+        result = self.replace_font(font_path, progress_callback, ui_scale=ui_scale)
         if result.get("success"):
             result["repaired"] = True
         return result
@@ -133,56 +140,66 @@ class FontReplacer:
         return ResourceOriginals(Path(fonts_dir).parents[3], 'font').restore()
 
     def extract_font_name(self, font_path):
-        # 尝试从 TTF 文件中提取真实的字体 Family Name
-        # 如果提取失败，则回退到使用文件名
+        """解析字体文件以提取 Family Name。支持 TTF/OTF/TTC, OTF, TTC。"""
         try:
             with open(font_path, 'rb') as f:
-                f.seek(4)
-                num_tables = int.from_bytes(f.read(2), 'big')
-                f.seek(12)
-                for _ in range(num_tables):
-                    tag = f.read(4)
-                    _checksum = f.read(4)
-                    offset = int.from_bytes(f.read(4), 'big')
-                    _length = int.from_bytes(f.read(4), 'big')
-                    if tag == b'name':
-                        f.seek(offset)
-                        _format = int.from_bytes(f.read(2), 'big')
-                        num_records = int.from_bytes(f.read(2), 'big')
-                        string_offset = int.from_bytes(f.read(2), 'big')
+                data = f.read()
 
-                        font_names = {}
-                        for _ in range(num_records):
-                            platform_id = int.from_bytes(f.read(2), 'big')
-                            encoding_id = int.from_bytes(f.read(2), 'big')
-                            _lang_id = int.from_bytes(f.read(2), 'big')
-                            name_id = int.from_bytes(f.read(2), 'big')
-                            length = int.from_bytes(f.read(2), 'big')
-                            record_offset = int.from_bytes(f.read(2), 'big')
+            # 确定第一个面偏移量 (处理 TTC)
+            tag = struct.unpack('>I', data[:4])[0]
+            face_offset = 0
+            if tag == 0x74746366:  # 'ttcf'
+                num_fonts = struct.unpack('>I', data[8:12])[0]
+                if num_fonts == 0:
+                    return os.path.splitext(os.path.basename(font_path))[0]
+                face_offset = struct.unpack('>I', data[12:16])[0]
 
-                            if name_id == 1: # 1: Font Family Name
-                                pos = f.tell()
-                                f.seek(offset + string_offset + record_offset)
-                                name_bytes = f.read(length)
-                                if platform_id == 3 and encoding_id in (0, 1): # Windows
-                                    font_names['win'] = name_bytes.decode('utf-16-be', errors='ignore')
-                                elif platform_id == 1 and encoding_id == 0: # Mac
-                                    font_names['mac'] = name_bytes.decode('mac_roman', errors='ignore')
-                                f.seek(pos)
+            # 查找 'name' 表
+            num_tables = struct.unpack('>H', data[face_offset + 4 : face_offset + 6])[0]
+            table_dir = face_offset + 12
+            name_offset = None
+            for i in range(num_tables):
+                rec = table_dir + i * 16
+                t_tag = data[rec : rec + 4]
+                if t_tag == b'name':
+                    name_offset = struct.unpack('>I', data[rec + 8 : rec + 12])[0]
+                    break
 
-                        if 'win' in font_names:
-                            return font_names['win']
-                        elif 'mac' in font_names:
-                            return font_names['mac']
-                        break
+            if name_offset is None:
+                return os.path.splitext(os.path.basename(font_path))[0]
+
+            # 解析 'name' 表
+            count = struct.unpack('>H', data[name_offset + 2 : name_offset + 4])[0]
+            string_off = struct.unpack('>H', data[name_offset + 4 : name_offset + 6])[0]
+
+            font_names = {}
+            for i in range(count):
+                rec = name_offset + 6 + i * 12
+                platform_id = struct.unpack('>H', data[rec : rec + 2])[0]
+                name_id = struct.unpack('>H', data[rec + 6 : rec + 8])[0]
+                length = struct.unpack('>H', data[rec + 8 : rec + 10])[0]
+                offset = struct.unpack('>H', data[rec + 10 : rec + 12])[0]
+
+                if name_id == 1:  # Family Name
+                    start = name_offset + string_off + offset
+                    name_bytes = data[start : start + length]
+                    if platform_id == 3:  # Windows (UTF-16BE)
+                        font_names['win'] = name_bytes.decode('utf-16-be', errors='ignore').strip()
+                    elif platform_id == 1:  # Mac (MacRoman/ASCII)
+                        font_names['mac'] = name_bytes.decode('mac_roman', errors='ignore').strip()
+
+            if 'win' in font_names and font_names['win']:
+                return font_names['win']
+            if 'mac' in font_names and font_names['mac']:
+                return font_names['mac']
+
         except Exception as e:
-            print(f"解析TTF字体名称失败: {e}")
+            print(f"解析字体名称失败: {e}")
 
-        # 回退到使用文件名
-        filename = os.path.basename(font_path)
-        return os.path.splitext(filename)[0]
+        # 回退到文件名
+        return os.path.splitext(os.path.basename(font_path))[0]
 
-    def replace_font(self, font_path, progress_callback=None):
+    def replace_font(self, font_path, progress_callback=None, *, ui_scale=1.0):
         # 执行字体替换
         # 验证路径
         self.validate_paths(font_path)
@@ -211,12 +228,12 @@ class FontReplacer:
                 # 步骤3: 创建fonts.conf文件
                 if progress_callback:
                     progress_callback("创建fonts.conf文件...")
-                self.create_fonts_conf(fonts_dir, font_name, font_filename)
+                self.create_fonts_conf(fonts_dir, font_name, font_filename, ui_scale)
 
                 # 步骤4: 更新42-repl-global.conf文件
                 if progress_callback:
                     progress_callback("更新全局配置文件...")
-                self.update_global_conf(global_conf_path, font_name)
+                self.update_global_conf(global_conf_path, font_name, ui_scale)
 
             if progress_callback:
                 progress_callback("字体替换完成！")

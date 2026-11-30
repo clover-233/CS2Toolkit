@@ -68,6 +68,7 @@ class AboutPage(QWidget):
 这是一个为CS2设计的多功能软件，可自定义开屏动画、音效、游戏字体与实时播放音效，其他功能还在积极开发中，敬请期待！(｡･ω･｡)<br><br>
 <b>版本 {version}</b><br><br>
 作者　Blakbin（所有者），IOnlyLoveNahida（贡献者）<br>
+代码贡献者：tszxxsy<br>
 开源地址: <a href="{repo_url}">{repo_url}</a><br>
 许可证: GPLv3<br>
 免责: 本项目按现状提供，不附带任何担保<br>

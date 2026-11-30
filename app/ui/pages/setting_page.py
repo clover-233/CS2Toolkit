@@ -747,7 +747,8 @@ class SettingPage(ScrollArea):
                     steam_lib = SteamUtils.extract_steam_library_from_cs2_path(self.parent_window.steam_path)
                     if steam_lib:
                         replacer = FontReplacer(steam_lib)
-                        replacer.replace_font(font_path, lambda msg: None)
+                        replacer.replace_font(font_path, lambda msg: None,
+                            ui_scale=self.config_manager.get('font_ui_scale', 1.0))
 
             if selections.get("video", True) or selections.get("sound", True) or selections.get("font", True):
                 self.parent_window.load_all_presets()

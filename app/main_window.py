@@ -688,7 +688,7 @@ class CS2Tool(FluentWindow):
 
 
     def browse_font_file(self):
-        path, _ = QFileDialog.getOpenFileName(self, "选择字体文件", "", "TrueType 字体 (*.ttf)")
+        path, _ = QFileDialog.getOpenFileName(self, "选择字体文件", "", "字体文件 (*.ttf *.otf *.ttc)")
         if path:
             is_valid, msg = PathValidator.validate_font_file(path)
             if is_valid:
@@ -711,6 +711,7 @@ class CS2Tool(FluentWindow):
             pass  # 状态标签已删除
 
     def load_font_presets(self):
+        self.font_tab.scale_slider.setValue(round(self.config_manager.get('font_ui_scale', 1.0) * 100))
         self.font_tab.font_preset_list.clear()
         font_presets = self.config_manager.get_presets('font')
         for i, preset in enumerate(font_presets):
@@ -787,7 +788,8 @@ class CS2Tool(FluentWindow):
 
         try:
             replacer = FontReplacer(steam_library_path)
-            result = replacer.ensure_font_replaced(current_font_path, lambda msg: None)
+            result = replacer.ensure_font_replaced(current_font_path, lambda msg: None,
+                ui_scale=self.config_manager.get('font_ui_scale', 1.0))
             if not result.get("success"):
                 if not silent:
                     self.show_warning("字体检查失败", result.get("error", "当前字体状态检查失败。"))
@@ -825,11 +827,13 @@ class CS2Tool(FluentWindow):
             replacer = FontReplacer(steam_library_path)
             QApplication.processEvents()
 
-            result = replacer.replace_font(self.font_path, lambda msg: None)
+            ui_scale = self.font_tab.scale_slider.value() / 100.0
+            result = replacer.replace_font(self.font_path, lambda msg: None, ui_scale=ui_scale)
 
             if result["success"]:
                 self.config_manager.set("current_font", result['font_name'])
                 self.config_manager.set("current_font_path", self.font_path)
+                self.config_manager.set('font_ui_scale', ui_scale)
                 self.update_home_status()
                 self.show_success("替换成功", f"字体已成功替换为 {result['font_name']}。")
             else:

@@ -214,8 +214,8 @@ class PathValidator:
         # 验证字体文件
         if not file_path or not os.path.isfile(file_path):
             return False, "请选择有效的字体文件"
-        if not file_path.lower().endswith('.ttf'):
-            return False, "只支持TTF格式的字体文件"
+        if not file_path.lower().endswith(('.ttf', '.otf', '.ttc')):
+            return False, "只支持 TTF、OTF 或 TTC 格式的字体文件"
         return True, "字体文件有效"
     
     @staticmethod
