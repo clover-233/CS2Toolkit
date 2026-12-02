@@ -28,6 +28,14 @@ class UpdateCancelled(UpdateError):
 
 
 @dataclass(frozen=True)
+class ReleasePart:
+    name: str
+    url: str
+    sha256: str
+    size: int
+
+
+@dataclass(frozen=True)
 class Release:
     source: str
     version: str
@@ -35,6 +43,7 @@ class Release:
     url: str
     sha256: str
     build_id: str = ''
+    parts: tuple[ReleasePart, ...] = ()
 
 
 class ReleaseClient:
@@ -172,6 +181,47 @@ class ReleaseClient:
             raise UpdateError('发布压缩包尚未提供 SHA-256')
         return expected, build_id
 
+    def _multipart_release(self, first, assets, source, version):
+        name = first['name'][:-4]
+        descriptor_names = (name+'.update.json', str(Path(name).with_suffix('.update.json')))
+        descriptor = next((a for key in descriptor_names for a in assets if a.get('name') == key), None)
+        if descriptor is None:
+            raise UpdateError('分卷更新缺少校验描述')
+        info = json.loads(self._bytes(self._url(descriptor)).decode('utf-8-sig'))
+        if (not isinstance(info, dict) or info.get('schema') != 1 or info.get('archive') != name
+                or version_key(info.get('version')) != version_key(version)
+                or not HEX.fullmatch(str(info.get('sha256', '')))
+                or not HEX.fullmatch(str(info.get('build_id', '')))):
+            raise UpdateError('分卷校验描述与发布版本不一致')
+        entries = info.get('parts')
+        total = info.get('size')
+        if (not isinstance(entries, list) or not 2 <= len(entries) <= 128
+                or type(total) is not int or not 0 < total <= MAX_ARCHIVE):
+            raise UpdateError('分卷数量或总大小无效')
+        parts = []
+        for index, entry in enumerate(entries, 1):
+            expected_name = name + f'.{index:03d}'
+            if (not isinstance(entry, dict) or entry.get('name') != expected_name
+                    or type(entry.get('size')) is not int or not 0 < entry['size'] <= 100*1024*1024
+                    or not HEX.fullmatch(str(entry.get('sha256', '')))):
+                raise UpdateError('分卷名称、顺序、大小或 SHA-256 无效')
+            matching = [asset for asset in assets if asset.get('name') == expected_name]
+            if len(matching) != 1:
+                raise UpdateError('分卷缺失或附件名称重复')
+            asset = matching[0]
+            if asset.get('size') is not None and asset['size'] != entry['size']:
+                raise UpdateError('分卷附件大小与描述不一致')
+            digest = str(asset.get('digest') or '')
+            if digest.startswith('sha256:') and digest[7:].lower() != entry['sha256'].lower():
+                raise UpdateError('分卷附件 SHA-256 相互冲突')
+            url = self._url(asset)
+            self._validate_url(url)
+            parts.append(ReleasePart(expected_name, url, entry['sha256'].lower(), entry['size']))
+        if sum(part.size for part in parts) != total:
+            raise UpdateError('分卷大小之和与完整包不一致')
+        return Release(source, version, name, parts[0].url, info['sha256'].lower(),
+                       info['build_id'].lower(), tuple(parts))
+
     def candidates(self, current_version):
         current = version_key(current_version)
         allow_preview = bool(re.search(r'alpha|beta|bate|rc', current_version, re.I))
@@ -201,16 +251,22 @@ class ReleaseClient:
                     assets = self._assets(item)
                     archives = [a for a in assets if isinstance(a.get('name'), str)
                                 and a['name'].lower().startswith('cs2toolkit')
-                                and a['name'].lower().endswith(('.zip','.7z'))
+                                and (a['name'].lower().endswith(('.zip','.7z'))
+                                     or a['name'].lower().endswith(('.zip.001','.7z.001')))
                                 and not re.search(r'arm64|linux|macos|source|symbols|debug', a['name'], re.I)
                                 and '/' not in a['name'] and '\\' not in a['name']]
-                    archives.sort(key=lambda a: (not a['name'].lower().endswith('.7z'),'portable' not in a['name'].lower(), a['name']))
+                    archives.sort(key=lambda a: (not a['name'].lower().removesuffix('.001').endswith('.7z'),
+                        a['name'].lower().endswith('.001'), 'portable' not in a['name'].lower(), a['name']))
                     for asset in archives:
                         candidate_version = version
                         self.stage = 'checksum'
                         try:
-                            sha, build_id = self._checksum(asset, assets, version)
-                            self._validate_url(self._url(asset))
+                            if asset['name'].lower().endswith('.001'):
+                                release = self._multipart_release(asset, assets, source, version)
+                            else:
+                                sha, build_id = self._checksum(asset, assets, version)
+                                self._validate_url(self._url(asset))
+                                release = Release(source, version, asset['name'], self._url(asset), sha, build_id)
                         except Exception as error:
                             detail = error_details(error, source=source, stage=self.stage,
                                                    version=version, url=safe_url(self._last_url))
@@ -218,8 +274,9 @@ class ReleaseClient:
                             self._debug('archive_skip', archive=asset['name'], **detail)
                             continue
                         offered = True
-                        self._debug('release_candidate', version=version, archive=asset['name'], sha256=sha, build_id=build_id)
-                        yield Release(source, version, asset['name'], self._url(asset), sha, build_id)
+                        self._debug('release_candidate', version=version, archive=release.name,
+                                    sha256=release.sha256, build_id=release.build_id, parts=len(release.parts))
+                        yield release
                     if archives:
                         break
                 if not offered:
@@ -236,6 +293,8 @@ class ReleaseClient:
             raise UpdateCancelled('预下载已取消')
         if not HEX.fullmatch(release.sha256):
             raise UpdateError('压缩包 SHA-256 无效')
+        if release.parts:
+            return self._download_multipart(release, destination, cancel, on_progress)
         destination = Path(destination)
         destination.parent.mkdir(parents=True, exist_ok=True)
         partial = destination.with_suffix(destination.suffix+'.part')
@@ -279,3 +338,46 @@ class ReleaseClient:
         finally:
             response.close()
             partial.unlink(missing_ok=True)
+
+    def _download_multipart(self, release, destination, cancel, on_progress):
+        destination = Path(destination)
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        partial = destination.with_name(destination.name+'.part')
+        total = sum(part.size for part in release.parts)
+        if not 0 < total <= MAX_ARCHIVE:
+            raise UpdateError('分卷完整包大小无效')
+        done = 0
+        digest = hashlib.sha256()
+        volume = destination.with_name(destination.name+'.volume')
+        try:
+            with partial.open('wb') as output:
+                for index, part in enumerate(release.parts, 1):
+                    if cancel.is_set():raise UpdateCancelled('预下载已取消')
+                    self._debug('part_start', archive=release.name, part=index, parts=len(release.parts))
+                    def progress(received, _expected):
+                        if received > part.size:raise UpdateError('分卷超过描述中的大小')
+                        if on_progress:on_progress(done+received, total)
+                    self.download(Release(release.source, release.version, part.name, part.url, part.sha256),
+                                  volume, cancel, progress)
+                    if volume.stat().st_size != part.size:raise UpdateError('分卷实际大小不一致')
+                    self.stage = 'merge_parts'
+                    with volume.open('rb') as stream:
+                        for chunk in iter(lambda: stream.read(1024*1024), b''):
+                            if cancel.is_set():raise UpdateCancelled('预下载已取消')
+                            output.write(chunk);digest.update(chunk)
+                    done += part.size
+                    volume.unlink()
+                    self._debug('part_verified', part=index, parts=len(release.parts),
+                                received_bytes=done, expected_bytes=total)
+            self.stage = 'archive_hash'
+            if digest.hexdigest() != release.sha256.lower():
+                raise UpdateError('分卷合并后的完整包 SHA-256 校验失败')
+            if cancel.is_set():raise UpdateCancelled('预下载已取消')
+            partial.replace(destination)
+            self._debug('multipart_download_complete', archive=release.name, parts=len(release.parts),
+                        received_bytes=done, expected_bytes=total)
+            return destination
+        finally:
+            partial.unlink(missing_ok=True)
+            volume.unlink(missing_ok=True)
+            volume.with_name(volume.name+'.part').unlink(missing_ok=True)

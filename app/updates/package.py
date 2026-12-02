@@ -389,3 +389,51 @@ def write_release_descriptor(archive: Path, manifest: dict) -> Path:
     _atomic_bytes(archive.with_name(archive.name + ".sha256"),
                   (digest + "  " + archive.name + "\n").encode("utf-8"))
     return descriptor
+
+
+def write_release_volumes(archive: Path, manifest: dict, volume_bytes: int) -> Path:
+    """Split a verified ZIP/7z byte stream; publish its descriptor last."""
+    _validate_manifest(manifest)
+    archive = _no_links(archive)
+    safe_relative(archive.name)
+    size = _regular_file(archive).st_size
+    if (archive.suffix.lower() not in ('.zip', '.7z') or type(volume_bytes) is not int
+            or not 0 < volume_bytes <= 100*1024*1024 or not 0 < size <= 1024*1024*1024):
+        raise UpdateError('Invalid release volume size or archive format')
+    count = (size + volume_bytes - 1)//volume_bytes
+    if count > 128:
+        raise UpdateError('Too many release volumes')
+    if count == 1:
+        return write_release_descriptor(archive, manifest)
+    parts = []
+    complete_digest = hashlib.sha256()
+    with archive.open('rb') as incoming:
+        for index in range(1, count+1):
+            target = _no_links(archive.with_name(archive.name+f'.{index:03d}'))
+            digest = hashlib.sha256()
+            remaining = min(volume_bytes, size-(index-1)*volume_bytes)
+            part_size = remaining
+            handle, temporary = tempfile.mkstemp(prefix=target.name+'.tmp-', dir=archive.parent)
+            try:
+                with os.fdopen(handle, 'wb') as output:
+                    while remaining:
+                        chunk = incoming.read(min(_CHUNK, remaining))
+                        if not chunk:
+                            raise UpdateError('Archive changed during volume creation')
+                        output.write(chunk);digest.update(chunk);complete_digest.update(chunk)
+                        remaining -= len(chunk)
+                os.replace(temporary, target)
+            finally:
+                Path(temporary).unlink(missing_ok=True)
+            parts.append(dict(name=target.name, size=part_size, sha256=digest.hexdigest()))
+        if incoming.read(1):
+            raise UpdateError('Archive grew during volume creation')
+    digest = file_sha256(archive)
+    if digest != complete_digest.hexdigest():
+        raise UpdateError('Archive changed while hashing release volumes')
+    descriptor = archive.with_name(archive.name+'.update.json') if archive.suffix.lower()=='.7z' else archive.with_suffix('.update.json')
+    info = dict(schema=1, version=manifest['version'], archive=archive.name,
+                sha256=digest, build_id=manifest['build_id'], size=size, parts=parts)
+    _atomic_bytes(archive.with_name(archive.name+'.sha256'), (digest+'  '+archive.name+'\n').encode('utf-8'))
+    atomic_json(descriptor, info)
+    return descriptor

@@ -46,7 +46,7 @@ class CS2Tool(FluentWindow):
     def __init__(self):
         super().__init__()
         install_numeric_wheel_guard()
-        self.version = "1.6.6"
+        self.version = "1.6.7"
         self._last_received_flash = None
         self.repo_url = "https://github.com/clover-233/CS2Toolkit"
         self.is_dark_mode = False
@@ -109,6 +109,7 @@ class CS2Tool(FluentWindow):
         self._update_manual = False
         self._update_download_notice = False
         self._update_ready_notice = False
+        self._update_download_bar = None
 
         self.bg_label = QLabel(self)
         self.bg_label.lower()
@@ -1097,18 +1098,32 @@ class CS2Tool(FluentWindow):
 
     def _update_status(self, state, details):
         record('auto_update_' + state, **sanitize_details(details))
+        if state in ('ready', 'failed', 'install_failed', 'current', 'no_release', 'source_mode', 'local_test'):
+            bar = getattr(self, '_update_download_bar', None)
+            self._update_download_bar = None
+            if bar is not None:
+                try:
+                    bar.close()
+                except RuntimeError:
+                    pass  # The user may already have dismissed this InfoBar.
         if state in ('downloading', 'ready', 'current'):
             self.diagnostic_actions.clear_failure(preserve_install=True)
         version = details.get('version', '')
         if state == 'downloading' and not self._update_download_notice:
             self._update_download_notice = True
             self.diagnostic_actions.reset_notification_action()
+            self._update_download_bar = InfoBar.info('发现可用更新',
+                f'正在自动下载 {version}，完成校验后会在此提示。你可以继续使用工具箱。',
+                parent=self, duration=-1)
             self.tray_icon.showMessage("CS2 工具箱自动更新",
                 f"正在后台自动预下载 {version}，下载完成后将在完全退出工具时安装。",
                 QSystemTrayIcon.MessageIcon.Information, 8000)
         elif state == 'ready' and not self._update_ready_notice:
             self._update_ready_notice = True
             self.diagnostic_actions.reset_notification_action()
+            self.show_success('更新下载成功',
+                f'{version} 已下载并通过校验。完全退出工具箱后安装，安装完成后请重新启动；最小化到托盘不会安装。',
+                duration=-1)
             self.tray_icon.showMessage("CS2 工具箱更新已就绪",
                 f"{version} 已通过校验，将在完全退出时安装。最小化到托盘不会更新。",
                 QSystemTrayIcon.MessageIcon.Information, 8000)
