@@ -53,6 +53,14 @@ if __name__ == "__main__":
         msg = client.readAll().data()
         if msg == b"WAKE_UP":
             startup.focus()
+        elif msg == b"QUIT":
+            # Local maintenance/deploy channel: run the same cleanup as the
+            # tray "完全退出" action, never a forced process kill.
+            window = startup.main_window
+            if window is not None and hasattr(window, 'quit_app'):
+                window.quit_app()
+            else:
+                QApplication.instance().quit()
         client.disconnectFromServer()
         
     server.newConnection.connect(on_new_connection)

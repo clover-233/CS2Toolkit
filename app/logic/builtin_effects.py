@@ -5,7 +5,7 @@ generation. A cold request queues work and returns None; its caller may keep the
 game's default effect. Completion populates the cache, never a widget.
 """
 from collections import OrderedDict
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass
 import hashlib
 import json
@@ -67,6 +67,7 @@ class PreparedEffect:
     source: Path
     source_signature: tuple
     dependencies: tuple = ()
+    frame_durations_ms: tuple = ()
 
     @property
     def byte_count(self):
@@ -80,9 +81,12 @@ def render_effect(path, size, root=None):
     if not isinstance(document, dict) or document.get('version') != 1:
         raise ValueError('Unsupported built-in effect')
     animation = document.get('animation')
-    if not isinstance(animation, dict) or animation.get('type') not in {'pop', 'slide', 'pulse', 'atlas', 'layers'}:
+    if not isinstance(animation, dict) or animation.get('type') not in {'pop', 'slide', 'pulse', 'atlas', 'layers', 'native'}:
         raise ValueError('Unsupported built-in animation')
     root = Path(root or builtin_media.library_root()).resolve()
+    if animation['type'] == 'native':
+        from .native_effect_profiles import render_native
+        return render_native(document, description, size, root)
     if animation['type'] == 'layers':
         return _render_layers(document, description, size, root)
     # Descriptors may be exported elsewhere, but their sources can ONLY be raw
@@ -298,6 +302,25 @@ class EffectCache:
             self._pending[request] = future
             future.add_done_callback(lambda done: self._completed(request, signature, done))
             return None
+
+    def preparation(self, path, size):
+        """Reuse an existing render for consumers that need its Future."""
+        prepared = self.request(path, size)
+        if prepared is not None:
+            future = Future()
+            future.set_result(prepared)
+            return future
+        with self._lock:
+            pending=self._pending.get((str(Path(path).absolute()), _size(size)))
+            if pending is not None:
+                return pending
+            # Completion may have populated the cache and removed its Future
+            # immediately after request() released the lock.
+            prepared=self.request(path,size)
+            if prepared is not None:
+                future=Future();future.set_result(prepared)
+                return future
+            return self._pending.get((str(Path(path).absolute()), _size(size)))
 
     def _completed(self, request, signature, future):
         try:

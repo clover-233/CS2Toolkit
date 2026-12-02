@@ -1,0 +1,12 @@
+7zr.exe 26.06 — reduced 7-Zip console, by Igor Pavlov.
+
+This reduced console identifies its license as Public domain and uses the
+public-domain LZMA SDK. It is redistributed to unpack the toolkit's local
+LZMA2 resource archive; users do not need to install 7-Zip.
+
+Official binary: https://github.com/ip7z/7zip/releases/download/26.06/7zr.exe
+Official download page: https://www.7-zip.org/download.html
+LZMA SDK and source: https://www.7-zip.org/sdk.html
+
+Original executable SHA-256:
+e80db2dad715a6c5adabe292d31ed54e11f4e9b99ca349827b50573b175891bc

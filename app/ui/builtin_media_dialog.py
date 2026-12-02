@@ -5,6 +5,7 @@ from qfluentwidgets import (BodyLabel, ComboBox, LineEdit, ListWidget, MessageBo
                            PushButton, SubtitleLabel, SpinBox)
 
 from ..logic.builtin_media import STYLE_NAMES, catalog_choices, find_entry, media_path
+from ..logic.builtin_resource_cache import active_controller
 from .kill_icon_label import KillIconLabel
 
 
@@ -64,7 +65,27 @@ class BuiltinMediaDialog(MessageBoxBase):
         self.media_list.currentRowChanged.connect(self._selection_changed)
         self.media_list.itemDoubleClicked.connect(lambda _item: self._accept_selection())
         self._reload()
+        controller=active_controller() if library_root is None else None
+        if controller is not None:
+            controller.ready.connect(self._resources_ready)
+            controller.failed.connect(self._resources_failed)
+            if controller.preparing:self.status_label.setText('正在后台准备内置资源，请稍候…')
         self.widget.setMinimumWidth(480)
+
+    def _resources_ready(self):
+        self.entries=catalog_choices(self.kind,self.library_root)
+        self.entries.sort(key=lambda item:(not item.get('native_effect',False),item.get('style',''),item.get('name','')))
+        style=self.style_combo.currentData()
+        self.style_combo.blockSignals(True)
+        self.style_combo.clear();self.style_combo.addItem('全部风格',userData='')
+        for value in sorted({item.get('style','') for item in self.entries}):
+            self.style_combo.addItem(STYLE_NAMES.get(value,value),userData=value)
+        index=self.style_combo.findData(style)
+        self.style_combo.setCurrentIndex(max(0,index));self.style_combo.blockSignals(False)
+        self._reload()
+
+    def _resources_failed(self, _error):
+        self.status_label.setText('内置资源准备失败，请导出日志反馈或重新启动工具箱。')
 
     def _reload(self, *_args):
         style = self.style_combo.currentData()

@@ -429,6 +429,8 @@ class KillIconPreviewTests(unittest.TestCase):
             dialog = KillIconDialog(config, parent)
             try:
                 buttons = [button for button in dialog.findChildren(QPushButton) if '预览' in button.text()]
+                self.assertEqual(len([button for button in buttons if button.objectName().startswith('headshotPreview')]),6)
+                buttons=[button for button in buttons if not button.objectName().startswith('headshotPreview')]
                 self.assertEqual(len(buttons), 6, 'global and each of the five slots need a preview action')
                 dialog.show()
                 for button, expected_path in zip(buttons, [path]+paths):

@@ -30,6 +30,13 @@ def _path(identity, index=0):
         return ''
 
 
+def _headshot_path(identity,index=0):
+    entry=icon_entry(identity) or {}
+    if entry.get('style')=='crossfire':return ''
+    series=entry.get('headshot_series',[])
+    return _path(series[min(max(0,index),len(series)-1)]) if series else ''
+
+
 def set_scheme(config, scheme):
     if scheme not in ('custom', 'builtin'):
         raise ValueError('Unknown kill-effect scheme')
@@ -105,12 +112,19 @@ def effective_kill_settings(visual):
     result['kill_icon_series'] = [_path(identity) for identity in scheme.get('series', [])] if not advanced else []
     result['kill_icon_path'] = _path(scheme.get('id', builtin.get('icon_id')))
     result['kill_icon_preset_name'] = scheme.get('name', '') if scheme.get('series') else ''
-    result['kill_icons_1_5'] = [{'path': _path(icons[i] if i < len(icons) and icons[i] else scheme.get('id', builtin.get('icon_id')), i)}
+    result['kill_icon_headshot_path']=_headshot_path(scheme.get('id',builtin.get('icon_id')))
+    result['kill_icon_headshot_disabled']=scheme.get('style')=='crossfire'
+    result['kill_icon_headshot_series']=[_path(identity) for identity in scheme.get('headshot_series',[])] if not advanced and not result['kill_icon_headshot_disabled'] else []
+    result['kill_icons_1_5'] = [{'path': _path(icons[i] if i < len(icons) and icons[i] else scheme.get('id', builtin.get('icon_id')), i),
+                               'headshot_path': _headshot_path(icons[i] if i < len(icons) and icons[i] else scheme.get('id',builtin.get('icon_id')),i)}
                                for i in range(min(50, max(5, len(icons), len(scheme.get('series', [])))))]
+    for index,slot in enumerate(result['kill_icons_1_5']):
+        identity=icons[index] if index<len(icons) and icons[index] else builtin.get('icon_id')
+        if (icon_entry(identity) or {}).get('style')=='crossfire':slot['headshot_disabled']=True
     return result
 
 
-def builtin_audio_override(config, kill_count):
+def builtin_audio_override(config, kill_count, *, headshot=False):
     visual = config.get('visual', {})
     if not isinstance(visual, dict) or visual.get('kill_icon_scheme') != 'builtin':
         return None
@@ -129,6 +143,8 @@ def builtin_audio_override(config, kill_count):
         sounds = [entry for entry in sounds if entry.get('pack') == image['sound_pack']]
     sounds.sort(key=lambda entry: ('special' in entry.get('pack', ''), entry.get('pack', ''), entry.get('file', '')))
     desired = image.get('audio_role') or f'kill_{index+1}'
+    # Headshot artwork must not flatten the default dog's streak audio into
+    # headshot.wav at every stage. The complete preset owns common/epic routing.
     sound = next((entry for entry in sounds if desired in entry.get('slots', [])), None)
     if sound is None and not image.get('audio_role'):
         numbered = [(int(role[5:]), entry) for entry in sounds for role in entry.get('slots', [])
@@ -153,3 +169,20 @@ def builtin_audio_override(config, kill_count):
         return str(library.media_path(sound)), volume
     except (OSError, ValueError):
         return '', volume
+
+
+def builtin_audio_rate(config, kill_count, *, headshot=False):
+    """KillConfirm's default dog/Animals ramp: .5, 1, 1.5, 2; 5+ at 1."""
+    visual = config.get('visual', {}) if config is not None else {}
+    if not isinstance(visual, dict) or visual.get('kill_icon_scheme') != 'builtin':
+        return 1.
+    builtin = visual.get('kill_icon_builtin', {})
+    if not isinstance(builtin, dict): return 1.
+    identity = builtin.get('icon_id')
+    icons = builtin.get('icons_1_5', [])
+    if builtin.get('advanced') and isinstance(icons, list) and icons:
+        identity = icons[min(max(0, int(kill_count)-1), len(icons)-1)] or identity
+    entry = icon_entry(identity) or {}
+    if entry.get('style') != 'dagoujiao': return 1.
+    count = max(1, int(kill_count))
+    return .5 + .5*(count-1) if count < 5 else 1.

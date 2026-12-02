@@ -7,9 +7,9 @@ from qfluentwidgets import StrongBodyLabel, BodyLabel, PushButton
 
 REALTIME_EVENT_ITEMS = (
     '--- 全局音效 ---', '全局击杀', '--- 其他音效 ---',
-    '切换到', '换弹', '使用武器击杀', '道具投出',
+    '切换到', '换弹', '使用武器击杀', '道具投出', '爆头击杀',
 )
-REALTIME_EVENT_MAPPING = {1: 'kill', 3: 'active', 4: 'reloading', 5: 'weapon_kill', 6: 'grenade_thrown'}
+REALTIME_EVENT_MAPPING = {1: 'kill', 3: 'active', 4: 'reloading', 5: 'weapon_kill', 6: 'grenade_thrown', 7:'headshot'}
 RETIRED_REALTIME_EVENTS = frozenset(('bomb_planted', 'bomb_defused', 'player_death'))
 
 
@@ -316,7 +316,7 @@ class EventConfigWidget(QWidget):
                 # 手动调用更新逻辑
                 index = 3
         
-        if index == 1:  # 全局击杀（全局事件）
+        if REALTIME_EVENT_MAPPING.get(index) in ('kill','headshot'):
             # 对于全局事件，设置武器名称为固定值并隐藏
             self.weapon_name_input.setCurrentText("全局事件")
             self.when_label.hide()
@@ -364,7 +364,7 @@ class EventConfigWidget(QWidget):
                 self.event_type_combo.blockSignals(False)
                 index = 3
         
-        if index == 1:  # 全局击杀（全局事件）
+        if REALTIME_EVENT_MAPPING.get(index) in ('kill','headshot'):
             # 对于全局事件，设置武器名称为固定值并隐藏
             self.weapon_name_input.setCurrentText("全局事件")
             self.when_label.hide()
@@ -401,7 +401,7 @@ class EventConfigWidget(QWidget):
         event_mapping = REALTIME_EVENT_MAPPING
         
         # 强制为全局事件设置武器名称，防止意外覆盖
-        if event_index == 1:
+        if REALTIME_EVENT_MAPPING.get(event_index) in ('kill','headshot'):
             weapon_name = "全局事件"
             
         config = {

@@ -1,6 +1,7 @@
 from PySide6.QtMultimedia import QMediaPlayer, QAudioOutput
 from PySide6.QtCore import QUrl, QObject
 import os
+import math
 
 class SoundPlayer:
     """
@@ -10,7 +11,7 @@ class SoundPlayer:
         self._players = []  # 存储多个播放器实例
         self._max_players = 10  # 最大同时播放数量
 
-    def play_sound(self, sound_path, volume=None, channel="default"):
+    def play_sound(self, sound_path, volume=None, channel="default", *, playback_rate=1.0):
         """
         播放指定路径的音效文件。
         支持 mp3, wav 等 QtMultimedia 支持的格式。
@@ -67,6 +68,15 @@ class SoundPlayer:
         # 播放音效
         url = QUrl.fromLocalFile(sound_path)
         player.setSource(url)
+        try:
+            rate = float(playback_rate)
+            if not math.isfinite(rate): rate = 1.
+        except (ValueError, TypeError, OverflowError):
+            rate = 1.
+        if hasattr(player, 'setPitchCompensation'):
+            # These effects intentionally change pitch together with speed.
+            player.setPitchCompensation(False)
+        player.setPlaybackRate(max(.25, min(4., rate)))
         player.play()
         
         print(f"[音效播放] 创建新播放器播放: {sound_path}, 当前活跃播放器数量: {len(self._players)}")

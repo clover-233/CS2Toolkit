@@ -1,4 +1,5 @@
-from math import ceil, cos
+from math import ceil, cos, isfinite
+from pathlib import Path
 
 from PySide6.QtCore import QEasingCurve, QRectF, QSize, Qt, Signal, QVariantAnimation
 from PySide6.QtGui import QColor, QMovie, QPainter, QPixmap
@@ -6,7 +7,22 @@ from PySide6.QtWidgets import QSizePolicy, QWidget
 
 from app.logic.mvp_banner_layout import BANNER_HEIGHT, BANNER_WIDTH
 from .mvp_banner_painting import BannerPainting, PALETTES, artwork_reader
-from .mvp_banner_cache import MvpBannerCache, artwork_signature, normalized_scale
+
+
+def normalized_scale(value):
+    value = float(value)
+    return round(max(.1, min(3., value if isfinite(value) else 1.)), 4)
+
+
+def artwork_signature(*paths):
+    result = []
+    for path in paths:
+        try:
+            stat = Path(path).stat() if path else None
+            result.append((path, stat.st_size, stat.st_mtime_ns) if stat else (path, None, None))
+        except OSError:
+            result.append((path, None, None))
+    return tuple(result)
 
 
 MOSAIC_STEP = BANNER_WIDTH / 36
@@ -52,9 +68,6 @@ class MvpBanner(QWidget, BannerPainting):
         self._panel_award = QPixmap()
         self._award_cache_key = None
         self._artwork_signature = None
-        self._render_content = {}
-        self._cache_owner = ''
-        self._prewarm_cache = MvpBannerCache(self)
         self._ease = QEasingCurve(QEasingCurve.Type.InOutCubic)
         self._animation = QVariantAnimation(self, startValue=0.0, endValue=1.0, duration=self.INTRO_MS)
         self._animation.setCurrentTime(self.INTRO_MS)
@@ -79,24 +92,12 @@ class MvpBanner(QWidget, BannerPainting):
     def is_playing(self):
         return self._animation.state() == QVariantAnimation.State.Running
 
-    def prewarm(self, steamid, content, pixel_scale):
-        if steamid != self._cache_owner:
-            self._cache_owner = steamid
-            self._panel_cache_key = None
-        self._prewarm_cache.request(steamid, content, pixel_scale)
-
     def _pixel_scale(self):
         return normalized_scale(min(self.width() / self.WIDTH, self.height() / self.HEIGHT)
                                 * self.devicePixelRatioF())
 
-    def cancel_prewarm(self):
-        self._cache_owner = ''
-        self._panel_cache_key = None
-        self._prewarm_cache.cancel()
-
     def closeEvent(self, event):
         self.stop()
-        self._prewarm_cache.close()
         super().closeEvent(event)
 
     def set_content(self, avatar, name, music, award, team='CT', font_family='', music_cover=''):
@@ -108,26 +109,13 @@ class MvpBanner(QWidget, BannerPainting):
             self._panel_cache_key = None
         if (award, font_family, palette) != (self._text[0], self._font_family, self._palette):
             self._award_cache_key = None
-        content = dict(avatar=avatar, music_cover=music_cover, name=name, music=music,
-                       award=award, font_family=font_family)
-        prepared = self._prewarm_cache.lookup(self._cache_owner, content, self._pixel_scale())
         assets_changed = signature != self._artwork_signature
         if avatar != self._avatar_path or assets_changed:
-            if prepared is not None:
-                self._stop_avatar_movie()
-                self._avatar_path = avatar
-                self._avatar = QPixmap.fromImage(prepared.avatar)
-                self._gif_size = prepared.gif_size
-            else:
-                self._load_avatar(avatar)
+            self._load_avatar(avatar)
         if music_cover != self._cover_path or assets_changed:
             self._cover_path = music_cover
-            if prepared is not None:
-                self._cover = QPixmap.fromImage(prepared.cover)
-            else:
-                self._cover = QPixmap.fromImage(self._artwork_reader(music_cover, 128).read()) if music_cover else QPixmap()
+            self._cover = QPixmap.fromImage(self._artwork_reader(music_cover, 128).read()) if music_cover else QPixmap()
         self._artwork_signature = signature
-        self._render_content = content
         self._text = text
         self._font_family = font_family
         self._palette = palette
@@ -237,13 +225,6 @@ class MvpBanner(QWidget, BannerPainting):
         painter.drawPixmap(rect, self._panel_award, source)
 
     def _cache_panel(self, pixel_scale):
-        prepared = self._prewarm_cache.lookup(self._cache_owner, self._render_content, pixel_scale)
-        if prepared is not None:
-            team = 'T' if self._palette == PALETTES['T'] else 'CT'
-            self._panel_background, self._panel_details = (
-                QPixmap.fromImage(image) for image in prepared.panels[team])
-            self._panel_cache_key = pixel_scale
-            return
         size = QSize(ceil(self.WIDTH * pixel_scale), ceil(self.HEIGHT * pixel_scale))
         self._panel_background = QPixmap(size)
         self._panel_details = QPixmap(size)

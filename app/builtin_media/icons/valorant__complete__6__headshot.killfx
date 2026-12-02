@@ -1,0 +1,118 @@
+{
+  "version": 1,
+  "animation": {
+    "type": "layers",
+    "duration_ms": 2100,
+    "fps": 20
+  },
+  "layers": [
+    {
+      "image_id": "icon:valorant__killconfirm___native__shared__textures__BaseT3_FX.png",
+      "rect": [
+        0.12,
+        0.05,
+        0.76,
+        0.8
+      ],
+      "atlas": {
+        "columns": 1,
+        "rows": 42,
+        "frames": 42
+      },
+      "blend": "add"
+    },
+    {
+      "image_id": "icon:valorant__killconfirm___native__shared__textures__Base_FrameBG.png",
+      "rect": [
+        0.17,
+        0.04,
+        0.66,
+        0.84
+      ],
+      "tint": "#57F2D1"
+    },
+    {
+      "image_id": "icon:valorant__killconfirm___native__shared__textures__Base_RingBG.png",
+      "rect": [
+        0.24,
+        0.13,
+        0.52,
+        0.66
+      ],
+      "tint": "#57F2D1"
+    },
+    {
+      "image_id": "icon:valorant__killconfirm___native__themes__Base__textures__Base_Emblem.png",
+      "rect": [
+        0.34,
+        0.24,
+        0.32,
+        0.43
+      ]
+    },
+    {
+      "image_id": "icon:valorant__killconfirm___native__themes__Base__textures__Base_KillPip_Hover.png",
+      "rect": [
+        0.23,
+        0.79,
+        0.09,
+        0.1
+      ]
+    },
+    {
+      "image_id": "icon:valorant__killconfirm___native__themes__Base__textures__Base_KillPip_Hover.png",
+      "rect": [
+        0.32,
+        0.79,
+        0.09,
+        0.1
+      ]
+    },
+    {
+      "image_id": "icon:valorant__killconfirm___native__themes__Base__textures__Base_KillPip_Hover.png",
+      "rect": [
+        0.41000000000000003,
+        0.79,
+        0.09,
+        0.1
+      ]
+    },
+    {
+      "image_id": "icon:valorant__killconfirm___native__themes__Base__textures__Base_KillPip_Hover.png",
+      "rect": [
+        0.5,
+        0.79,
+        0.09,
+        0.1
+      ]
+    },
+    {
+      "image_id": "icon:valorant__killconfirm___native__themes__Base__textures__Base_KillPip_Hover.png",
+      "rect": [
+        0.59,
+        0.79,
+        0.09,
+        0.1
+      ]
+    },
+    {
+      "image_id": "icon:valorant__killconfirm___native__themes__Base__textures__Base_KillPip_Hover.png",
+      "rect": [
+        0.6799999999999999,
+        0.79,
+        0.09,
+        0.1
+      ]
+    },
+    {
+      "image_id": "icon:valorant__killconfirm___native__shared__textures__Base_headshot.png",
+      "rect": [
+        0.39,
+        0.29,
+        0.22,
+        0.3
+      ],
+      "tint": "#ff5050"
+    }
+  ]
+}

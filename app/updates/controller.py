@@ -259,7 +259,7 @@ class AutoUpdater(QObject):
                 folder.mkdir()
                 stage = 'download'
                 try:
-                    archive = folder/'release.zip'
+                    archive = folder/('release.7z' if release.name.lower().endswith('.7z') else 'release.zip')
                     client.download(release, archive, self._cancel)
                     if self._cancel.is_set():
                         raise UpdateCancelled('软件已退出')

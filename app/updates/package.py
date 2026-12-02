@@ -1,4 +1,4 @@
-"""Bounded, Windows-safe update packages using only the Python standard library."""
+"""Bounded Windows-safe ZIP packages and verified bundled-decoder 7z packages."""
 import hashlib
 import json
 import os
@@ -299,12 +299,16 @@ def _archive_entries(archive):
 
 def extract_verified_archive(archive: Path, dest: Path, expected_version: str,
                              expected_sha256: str) -> tuple[Path, dict]:
-    """Verify the complete ZIP and manifest, then extract only into an empty dest."""
+    """Verify a ZIP/7z and manifest, then extract only into an empty dest."""
     if not isinstance(expected_sha256, str) or not _HASH.fullmatch(expected_sha256):
         raise UpdateError("A valid archive SHA-256 is required")
     if file_sha256(archive) != expected_sha256:
         raise UpdateError("Archive SHA-256 does not match")
     expected_key = version_key(expected_version)
+    with Path(archive).open('rb') as stream:signature=stream.read(6)
+    if signature==b'7z\xbc\xaf\x27\x1c':
+        from .sevenzip import extract_sevenzip
+        return extract_sevenzip(Path(archive),dest,expected_key)
     destination = _no_links(dest)
     created = False
     try:
@@ -379,7 +383,7 @@ def write_release_descriptor(archive: Path, manifest: dict) -> Path:
     archive = Path(archive)
     safe_relative(archive.name)
     digest = file_sha256(archive)
-    descriptor = archive.with_suffix(".update.json")
+    descriptor = archive.with_name(archive.name+'.update.json') if archive.suffix.lower()=='.7z' else archive.with_suffix('.update.json')
     atomic_json(descriptor, {"schema": 1, "version": manifest["version"], "archive": archive.name,
                              "sha256": digest, "build_id": manifest["build_id"]})
     _atomic_bytes(archive.with_name(archive.name + ".sha256"),

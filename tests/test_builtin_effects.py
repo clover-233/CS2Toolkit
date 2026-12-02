@@ -186,7 +186,9 @@ class BuiltinEffectTests(unittest.TestCase):
         self.assertIsNotNone(cache.request(paths[1],(96,64)))
         handler=SimpleNamespace(visual_master_enabled=True,kill_icon_enabled=True,kill_icon_is_advanced=True,
              kill_icons_1_5=[{'path':path} for path in paths],overlay=SimpleNamespace(
-                 kill_icon_width=96,kill_icon_height=64,kill_icon_label=SimpleNamespace(prewarm_media=cache.prewarm)))
+                 gamebar_enabled=False,kill_icon_width=96,kill_icon_height=64,
+                 _native_kill_playback=SimpleNamespace(prewarm_sources=lambda paths:None),
+                 kill_icon_label=SimpleNamespace(prewarm_media=cache.prewarm)))
         VisualHandler._prewarm_kill_effects(handler,2)
         self.assertTrue(pump_until(lambda:cache.stats()['pending']==0))
         self.assertIsNotNone(cache.request(paths[1],(96,64)))

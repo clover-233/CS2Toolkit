@@ -775,7 +775,8 @@
       "file": "icons/dagoujiao__iconpacks__dagoujiao_animals__animals.jpg",
       "atlas": false,
       "sha256": "e8857362a673a0294f078c136ed5d14b26c8c023f2455dc47177e7710da41e4c",
-      "original_file": "Assets/GameStyles/dagoujiao/iconpacks/dagoujiao_animals/animals.jpg"
+      "original_file": "Assets/GameStyles/dagoujiao/iconpacks/dagoujiao_animals/animals.jpg",
+      "preset_id": "preset:dagoujiao_animals"
     },
     {
       "id": "icon:dagoujiao__killconfirm__textures__common.png",
@@ -2002,33 +2003,35 @@
       "id": "audio:dagoujiao__dagoujiao__common.wav",
       "kind": "audio",
       "style": "dagoujiao",
-      "name": "common (dagoujiao/common)",
+      "name": "普通连杀语音（1–4 杀）",
       "file": "audio/dagoujiao__dagoujiao__common.wav",
       "sha256": "47944103539d85c667aa53fe48bddcc0b2aeaa391dadb97b3ae144f89f8622c1",
       "original_file": "KillConfirmService/sounds/dagoujiao/common.wav",
       "pack": "dagoujiao",
       "slots": [
-        "common"
+        "common",
+        "kill_1"
       ]
     },
     {
       "id": "audio:dagoujiao__dagoujiao__epic.wav",
       "kind": "audio",
       "style": "dagoujiao",
-      "name": "epic (dagoujiao/epic)",
+      "name": "Epic 叫！！！（5 杀及以上）",
       "file": "audio/dagoujiao__dagoujiao__epic.wav",
       "sha256": "6717c59bd4b196e9ea28de435287ff79a8b772891f5b2a463533e1fe9c662488",
       "original_file": "KillConfirmService/sounds/dagoujiao/epic.wav",
       "pack": "dagoujiao",
       "slots": [
-        "epic"
+        "epic",
+        "kill_5"
       ]
     },
     {
       "id": "audio:dagoujiao__dagoujiao__headshot.wav",
       "kind": "audio",
       "style": "dagoujiao",
-      "name": "爆头 (dagoujiao/headshot)",
+      "name": "原爆头语音",
       "file": "audio/dagoujiao__dagoujiao__headshot.wav",
       "sha256": "961d2be948dd64443e104a3f162f8a833b2ed278d4bc288ef9b99da45632f8ac",
       "original_file": "KillConfirmService/sounds/dagoujiao/headshot.wav",
@@ -2041,7 +2044,7 @@
       "id": "audio:dagoujiao__dagoujiao__jiaojiaojiao.wav",
       "kind": "audio",
       "style": "dagoujiao",
-      "name": "jiaojiaojiao (dagoujiao/jiaojiaojiao)",
+      "name": "叫叫叫",
       "file": "audio/dagoujiao__dagoujiao__jiaojiaojiao.wav",
       "sha256": "475be7435051516c85488ea2c6b09b2b9922121588a4a999638e6510a8f64edc",
       "original_file": "KillConfirmService/sounds/dagoujiao/jiaojiaojiao.wav",
@@ -2054,7 +2057,7 @@
       "id": "audio:dagoujiao__dagoujiao_animals__animals.mp3",
       "kind": "audio",
       "style": "dagoujiao",
-      "name": "common / 爆头 / epic / jiaojiaojiao (dagoujiao_animals/animals)",
+      "name": "Animals 套装配套音效",
       "file": "audio/dagoujiao__dagoujiao_animals__animals.mp3",
       "sha256": "390bbd86058d1aed25b78a9ea7a00052fe5d9103ecb98a42c9d9924166d7dd75",
       "original_file": "KillConfirmService/sounds/dagoujiao_animals/animals.mp3",
@@ -2063,7 +2066,8 @@
         "common",
         "headshot",
         "epic",
-        "jiaojiaojiao"
+        "jiaojiaojiao",
+        "kill_1"
       ]
     },
     {
@@ -3284,7 +3288,8 @@
       "sha256": "391d7c6e116bbdbf70cbcdd46a8dbd76381eff383b6244281faacfcc14b4dfd9",
       "original_file": "Assets/GameStyles/dagoujiao/iconpacks/dagoujiao_animals/animals.jpg",
       "native_effect": true,
-      "animation_type": "pop"
+      "animation_type": "pop",
+      "preset_id": "preset:dagoujiao_animals"
     },
     {
       "id": "native:icon:dagoujiao__killconfirm__textures__common.png",
@@ -4049,6 +4054,66 @@
       "native_effect": true,
       "preset_id": "preset:valorant",
       "sha256": "ab5a8d2e084c1052a05dcc6f2906786282880742888f1b12add000f7aa43eae4"
+    },
+    {
+      "id": "composite:valorant:headshot:1",
+      "kind": "icon",
+      "style": "valorant",
+      "name": "无畏契约 1 杀爆头",
+      "file": "icons/valorant__complete__1__headshot.killfx",
+      "native_effect": true,
+      "preset_id": "preset:valorant",
+      "sha256": "9bfbf92df62753ba4522f07f8c038cdfc47ac7a1954bd8deb86c0cdba6371d41"
+    },
+    {
+      "id": "composite:valorant:headshot:2",
+      "kind": "icon",
+      "style": "valorant",
+      "name": "无畏契约 2 杀爆头",
+      "file": "icons/valorant__complete__2__headshot.killfx",
+      "native_effect": true,
+      "preset_id": "preset:valorant",
+      "sha256": "03e1b669194f4a760514a36b8325a8f6a089f0f306101989bbb7dd557b84485c"
+    },
+    {
+      "id": "composite:valorant:headshot:3",
+      "kind": "icon",
+      "style": "valorant",
+      "name": "无畏契约 3 杀爆头",
+      "file": "icons/valorant__complete__3__headshot.killfx",
+      "native_effect": true,
+      "preset_id": "preset:valorant",
+      "sha256": "f363b87c54b273dc989b03c10797d9cec39750424ffa500133e4776755521bce"
+    },
+    {
+      "id": "composite:valorant:headshot:4",
+      "kind": "icon",
+      "style": "valorant",
+      "name": "无畏契约 4 杀爆头",
+      "file": "icons/valorant__complete__4__headshot.killfx",
+      "native_effect": true,
+      "preset_id": "preset:valorant",
+      "sha256": "fb2e188f1c8bd363768c1acf9471975325e67afcaf531b9a34c33ade1e5acfb7"
+    },
+    {
+      "id": "composite:valorant:headshot:5",
+      "kind": "icon",
+      "style": "valorant",
+      "name": "无畏契约 5 杀爆头",
+      "file": "icons/valorant__complete__5__headshot.killfx",
+      "native_effect": true,
+      "preset_id": "preset:valorant",
+      "sha256": "576007857d54ec572d4884a0c11114964dd2a675272407b1942144f808a649f2"
+    },
+    {
+      "id": "composite:valorant:headshot:6",
+      "kind": "icon",
+      "style": "valorant",
+      "name": "无畏契约 6 杀爆头",
+      "file": "icons/valorant__complete__6__headshot.killfx",
+      "native_effect": true,
+      "preset_id": "preset:valorant",
+      "sha256": "ab5a8d2e084c1052a05dcc6f2906786282880742888f1b12add000f7aa43eae4"
     }
   ],
   "presets": [
@@ -4060,7 +4125,10 @@
       "series": [
         "native:icon:apex__killconfirm__textures__hitmark.png"
       ],
-      "description": "各杀数共用此图标，音效随已有连杀档位切换。"
+      "description": "各杀数共用此图标，音效随已有连杀档位切换。",
+      "headshot_series": [
+        "native:icon:apex__killconfirm__textures__hitmark.png"
+      ]
     },
     {
       "id": "preset:battlefield1",
@@ -4070,7 +4138,10 @@
       "series": [
         "native:icon:battlefield1__killconfirm__textures__killicon_battlefield1_default.png"
       ],
-      "description": "各杀数共用此图标，音效随已有连杀档位切换。"
+      "description": "各杀数共用此图标，音效随已有连杀档位切换。",
+      "headshot_series": [
+        "native:icon:battlefield1__killconfirm__textures__killicon_battlefield1_headshot.png"
+      ]
     },
     {
       "id": "preset:battlefield4",
@@ -4080,7 +4151,10 @@
       "series": [
         "native:icon:battlefield4__killconfirm__textures__killicon_battlefield1_default.png"
       ],
-      "description": "各杀数共用此图标，音效随已有连杀档位切换。"
+      "description": "各杀数共用此图标，音效随已有连杀档位切换。",
+      "headshot_series": [
+        "native:icon:battlefield4__killconfirm__textures__killicon_battlefield1_headshot.png"
+      ]
     },
     {
       "id": "preset:battlefield5",
@@ -4090,7 +4164,10 @@
       "series": [
         "native:icon:battlefield5__killconfirm__textures__killicon_battlefield5_default.png"
       ],
-      "description": "各杀数共用此图标，音效随已有连杀档位切换。"
+      "description": "各杀数共用此图标，音效随已有连杀档位切换。",
+      "headshot_series": [
+        "native:icon:battlefield5__killconfirm__textures__killicon_battlefield5_headshot.png"
+      ]
     },
     {
       "id": "preset:battlefield2042",
@@ -4100,7 +4177,10 @@
       "series": [
         "native:icon:battlefield2042__killconfirm__textures__NormalSkull.png"
       ],
-      "description": "各杀数共用此图标，音效随已有连杀档位切换。"
+      "description": "各杀数共用此图标，音效随已有连杀档位切换。",
+      "headshot_series": [
+        "native:icon:battlefield2042__killconfirm__textures__HeadshotSkull.png"
+      ]
     },
     {
       "id": "preset:deltaforce",
@@ -4110,7 +4190,10 @@
       "series": [
         "native:icon:deltaforce__killconfirm__textures__killicon_df_default.png"
       ],
-      "description": "各杀数共用此图标，音效随已有连杀档位切换。"
+      "description": "各杀数共用此图标，音效随已有连杀档位切换。",
+      "headshot_series": [
+        "native:icon:deltaforce__killconfirm__textures__killicon_df_headshot.png"
+      ]
     },
     {
       "id": "preset:modernwarfare2019",
@@ -4120,7 +4203,10 @@
       "series": [
         "native:icon:modernwarfare2019__killconfirm__textures__killcon.png"
       ],
-      "description": "各杀数共用此图标，音效随已有连杀档位切换。"
+      "description": "各杀数共用此图标，音效随已有连杀档位切换。",
+      "headshot_series": [
+        "native:icon:modernwarfare2019__killconfirm__textures__killcon.png"
+      ]
     },
     {
       "id": "preset:crossfire",
@@ -4136,7 +4222,15 @@
         "native:icon:crossfire__iconpacks__default__badge_multi6.png"
       ],
       "description": "",
-      "sound_pack": "crossfire_swat_gr"
+      "sound_pack": "crossfire_swat_gr",
+      "headshot_series": [
+        "native:icon:crossfire__iconpacks__default__badge_headshot.png",
+        "native:icon:crossfire__iconpacks__default__badge_headshot.png",
+        "native:icon:crossfire__iconpacks__default__badge_headshot.png",
+        "native:icon:crossfire__iconpacks__default__badge_headshot.png",
+        "native:icon:crossfire__iconpacks__default__badge_headshot.png",
+        "native:icon:crossfire__iconpacks__default__badge_headshot.png"
+      ]
     },
     {
       "id": "preset:doubao",
@@ -4177,7 +4271,10 @@
         "native:icon:overwatch__killconfirm__textures__kill_effect_sheet.png"
       ],
       "description": "",
-      "sound_pack": "overwatch"
+      "sound_pack": "overwatch",
+      "headshot_series": [
+        "native:icon:overwatch__killconfirm__textures__kill_effect_sheet.png"
+      ]
     },
     {
       "id": "preset:dagoujiao",
@@ -4185,10 +4282,43 @@
       "style": "dagoujiao",
       "name": "默认狗叫",
       "series": [
-        "native:icon:dagoujiao__killconfirm__textures__common.png"
+        "native:icon:dagoujiao__killconfirm__textures__common.png",
+        "native:icon:dagoujiao__killconfirm__textures__common.png",
+        "native:icon:dagoujiao__killconfirm__textures__common.png",
+        "native:icon:dagoujiao__killconfirm__textures__common.png",
+        "native:icon:dagoujiao__killconfirm__textures__epic.jpg"
       ],
-      "description": "",
-      "sound_pack": "dagoujiao"
+      "description": "原版默认连杀搭配：1–4 杀使用普通狗叫图和语音，5 杀及以上切换 Epic 图和语音。",
+      "sound_pack": "dagoujiao",
+      "headshot_series": [
+        "native:icon:dagoujiao__killconfirm__textures__headshot.png",
+        "native:icon:dagoujiao__killconfirm__textures__headshot.png",
+        "native:icon:dagoujiao__killconfirm__textures__headshot.png",
+        "native:icon:dagoujiao__killconfirm__textures__headshot.png",
+        "native:icon:dagoujiao__killconfirm__textures__headshot.png"
+      ]
+    },
+    {
+      "id": "preset:dagoujiao_animals",
+      "kind": "icon",
+      "style": "dagoujiao",
+      "name": "Animals",
+      "series": [
+        "native:icon:dagoujiao__iconpacks__dagoujiao_animals__animals.jpg",
+        "native:icon:dagoujiao__iconpacks__dagoujiao_animals__animals.jpg",
+        "native:icon:dagoujiao__iconpacks__dagoujiao_animals__animals.jpg",
+        "native:icon:dagoujiao__iconpacks__dagoujiao_animals__animals.jpg",
+        "native:icon:dagoujiao__iconpacks__dagoujiao_animals__animals.jpg"
+      ],
+      "description": "原版 Animals 完整图标与语音包；各连杀档位沿用 Animals 图和配套音效。",
+      "sound_pack": "dagoujiao_animals",
+      "headshot_series": [
+        "native:icon:dagoujiao__iconpacks__dagoujiao_animals__animals.jpg",
+        "native:icon:dagoujiao__iconpacks__dagoujiao_animals__animals.jpg",
+        "native:icon:dagoujiao__iconpacks__dagoujiao_animals__animals.jpg",
+        "native:icon:dagoujiao__iconpacks__dagoujiao_animals__animals.jpg",
+        "native:icon:dagoujiao__iconpacks__dagoujiao_animals__animals.jpg"
+      ]
     },
     {
       "id": "preset:valorant",
@@ -4204,7 +4334,28 @@
         "composite:valorant:6"
       ],
       "sound_pack": "valorant_00000_base",
-      "description": "底框、徽章、粒子与连杀计数条组合；工具箱本地重绘。"
+      "description": "底框、徽章、粒子与连杀计数条组合；工具箱本地重绘。",
+      "headshot_series": [
+        "composite:valorant:headshot:1",
+        "composite:valorant:headshot:2",
+        "composite:valorant:headshot:3",
+        "composite:valorant:headshot:4",
+        "composite:valorant:headshot:5",
+        "composite:valorant:headshot:6"
+      ]
+    },
+    {
+      "id": "preset:pubg",
+      "kind": "icon",
+      "style": "pubg",
+      "name": "默认淘汰提示",
+      "series": [
+        "native:icon:pubg__killconfirm__textures__killicon_scrolling_default.png"
+      ],
+      "description": "完整淘汰记录、武器名称、爆头提示与淘汰计数。",
+      "headshot_series": [
+        "native:icon:pubg__killconfirm__textures__killicon_scrolling_headshot.png"
+      ]
     }
   ]
 }

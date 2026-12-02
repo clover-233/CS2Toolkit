@@ -137,10 +137,15 @@ class ReleaseClient:
         expected = digest[7:].lower() if digest.startswith('sha256:') and HEX.fullmatch(digest[7:]) else ''
         build_id = ''
         name = asset['name']
-        descriptor_name = str(Path(name).with_suffix('.update.json'))
+        explicit_name=name+'.update.json'
+        descriptor_name=explicit_name if any(x.get('name')==explicit_name for x in assets) else str(Path(name).with_suffix('.update.json'))
         descriptor = next((x for x in assets if x.get('name') == descriptor_name), None)
         if descriptor:
             info = json.loads(self._bytes(self._url(descriptor)).decode('utf-8-sig'))
+            if name.lower().endswith('.7z') and descriptor_name!=explicit_name and info.get('archive')!=name:
+                info=None  # Keep the legacy ZIP descriptor independent.
+        else:info=None
+        if info is not None:
             value = str(info.get('sha256', ''))
             if (info.get('schema') != 1 or info.get('archive') != name
                     or version_key(info.get('version', '')) != version_key(version)
@@ -196,19 +201,25 @@ class ReleaseClient:
                     assets = self._assets(item)
                     archives = [a for a in assets if isinstance(a.get('name'), str)
                                 and a['name'].lower().startswith('cs2toolkit')
-                                and a['name'].lower().endswith('.zip')
+                                and a['name'].lower().endswith(('.zip','.7z'))
                                 and not re.search(r'arm64|linux|macos|source|symbols|debug', a['name'], re.I)
                                 and '/' not in a['name'] and '\\' not in a['name']]
-                    archives.sort(key=lambda a: ('portable' not in a['name'].lower(), a['name']))
+                    archives.sort(key=lambda a: (not a['name'].lower().endswith('.7z'),'portable' not in a['name'].lower(), a['name']))
                     for asset in archives:
                         candidate_version = version
                         self.stage = 'checksum'
-                        sha, build_id = self._checksum(asset, assets, version)
-                        self._validate_url(self._url(asset))
+                        try:
+                            sha, build_id = self._checksum(asset, assets, version)
+                            self._validate_url(self._url(asset))
+                        except Exception as error:
+                            detail = error_details(error, source=source, stage=self.stage,
+                                                   version=version, url=safe_url(self._last_url))
+                            self.errors.append(detail)
+                            self._debug('archive_skip', archive=asset['name'], **detail)
+                            continue
                         offered = True
                         self._debug('release_candidate', version=version, archive=asset['name'], sha256=sha, build_id=build_id)
                         yield Release(source, version, asset['name'], self._url(asset), sha, build_id)
-                        break
                     if archives:
                         break
                 if not offered:

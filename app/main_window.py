@@ -22,11 +22,13 @@ from app.logic.flash_diagnostics import record
 from app.logic.browser_media_bridge import BrowserMediaBridge
 from app.logic.killconfirm_bridge import KillConfirmBridge, owns_kills
 from app.logic.builtin_effects import shutdown_effect_cache
+from app.logic.builtin_resource_cache import configure_resources, rebind_resource_paths
 from app.logic.go_pet_manager import GoPetManager
 from app.logic.launch_manager import LaunchManager
 from app.updates.controller import AutoUpdater
 from app.logic.diagnostic_bundle import sanitize_details
 from app.ui.diagnostic_actions import DiagnosticActions
+from app.ui.numeric_wheel import install_numeric_wheel_guard
 from app.ui.animations import AnimationManager
 from app.ui.fluent_dialogs import TextInputDialog
 from app.ui.pages.home_page import HomePage
@@ -43,12 +45,14 @@ class GsiSignalEmitter(QObject):
 class CS2Tool(FluentWindow):
     def __init__(self):
         super().__init__()
-        self.version = "1.6.5"
+        install_numeric_wheel_guard()
+        self.version = "1.6.6"
         self._last_received_flash = None
         self.repo_url = "https://github.com/clover-233/CS2Toolkit"
         self.is_dark_mode = False
         self._force_quit = False
         self.config_manager = ConfigManager()
+        self._configure_builtin_resources()
         self.browser_bridge = BrowserMediaBridge(self.config_manager, self)
         self.config_manager.browser_bridge = self.browser_bridge
         QApplication.instance().aboutToQuit.connect(self.browser_bridge.close)
@@ -79,7 +83,6 @@ class CS2Tool(FluentWindow):
         self.music_box = MusicBoxController(self.config_manager, self)
         self.music_box.mvp_banner_requested.connect(self.visual_handler.overlay.show_mvp_banner)
         self.music_box.mvp_banner_hidden.connect(self.visual_handler.overlay.hide_mvp_banner)
-        self.music_box.mvp_banner_prepare_requested.connect(self.visual_handler.overlay.prepare_mvp_banner)
         self.music_box.diagnostic.connect(lambda event, details: record(event, **details))
         record('toolkit_started', version=self.version)
         QApplication.instance().aboutToQuit.connect(self.music_box.cleanup)
@@ -122,6 +125,30 @@ class CS2Tool(FluentWindow):
         self.apply_custom_background()
         # 延迟执行：让窗口先显示，500ms 后再检测 Steam 和检查更新
         QTimer.singleShot(500, self._deferred_startup_tasks)
+        QTimer.singleShot(0, self.builtin_resources.start)
+
+    def _configure_builtin_resources(self):
+        self.builtin_resources = configure_resources(self.config_manager.work_dir,self)
+        self._builtin_paths_migrated=False
+        cache=self.builtin_resources.cache
+        if cache is not None:
+            rebound=rebind_resource_paths(self.config_manager.config,cache)
+            self._builtin_paths_migrated=rebound!=self.config_manager.config
+            self.config_manager.config=rebound
+        self.builtin_resources.ready.connect(self._builtin_resources_ready)
+        self.builtin_resources.failed.connect(self._builtin_resources_failed)
+        QApplication.instance().aboutToQuit.connect(self.builtin_resources.close)
+
+    def _builtin_resources_ready(self):
+        if self.builtin_resources.cache is None:return
+        if self._builtin_paths_migrated:
+            self.config_manager.save_config()
+            self._builtin_paths_migrated=False
+        self.visual_handler._update_config(force=True)
+
+    def _builtin_resources_failed(self, _error):
+        InfoBar.error('内置资源准备失败','请导出日志反馈给开发者，或重新启动工具箱重试。',
+                      parent=self,duration=8000)
 
     def apply_custom_background(self):
         if not hasattr(self, 'config_manager'):
@@ -562,9 +589,8 @@ class CS2Tool(FluentWindow):
             self.update_home_status()
             return
 
-        use_vulkan = self.config_manager.get("launch_use_vulkan", False)
         success, message = LaunchManager.launch_cs2(
-            cs2_path, use_vulkan=use_vulkan,
+            cs2_path,
             borderless=self.config_manager.get('launch_borderless', True))
         if success:
             self.show_success("启动成功", message)

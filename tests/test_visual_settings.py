@@ -2,8 +2,9 @@ import os
 os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 
 import unittest
+from unittest.mock import patch
 
-from PySide6.QtWidgets import QApplication, QWidget
+from PySide6.QtWidgets import QApplication, QWidget, QLabel
 from qfluentwidgets import PushSettingCard
 
 from app.ui.pages.visual_page import CompatibilityDialog, VisualPage, VisualSettingCard
@@ -48,16 +49,23 @@ class VisualSettingsTests(unittest.TestCase):
                                  self.page.compatibility_card])
         self.assertFalse(hasattr(self.page, 'flash_test_card'))
 
-    def test_compatibility_modal_loads_and_saves_both_options(self):
+    def test_compatibility_modal_replaces_vulkan_with_gamebar_tutorial(self):
         dialog = CompatibilityDialog(self.config, self.parent)
         self.assertFalse(dialog.borderless_switch.isChecked())
-        self.assertTrue(dialog.vulkan_switch.isChecked())
+        self.assertFalse(hasattr(dialog,'vulkan_switch'))
+        self.assertFalse(dialog.gamebar_switch.isChecked())
+        text='\n'.join(label.text() for label in dialog.findChildren(QLabel))
+        for word in ('Win+G','CS2 工具箱 · 击杀图标','图钉','鼠标穿透'):
+            self.assertIn(word,text)
 
         dialog.borderless_switch.setChecked(True)
-        dialog.vulkan_switch.setChecked(False)
+        dialog.gamebar_switch.setChecked(True)
 
         self.assertTrue(self.config.values['launch_borderless'])
-        self.assertFalse(self.config.values['launch_use_vulkan'])
+        self.assertTrue(self.config.values['visual']['gamebar_enabled'])
+        with patch('app.ui.pages.visual_page.QDesktopServices.openUrl',return_value=True) as opened:
+            dialog.open_gamebar_btn.click()
+            self.assertEqual(opened.call_args.args[0].scheme(),'ms-gamebar')
         dialog.close()
 
 

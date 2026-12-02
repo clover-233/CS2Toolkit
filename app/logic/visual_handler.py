@@ -12,6 +12,7 @@ from PySide6.QtMultimedia import QMediaPlayer, QAudioOutput
 from PySide6.QtMultimediaWidgets import QVideoWidget
 from .audio_session_controller import AudioSessionController
 from .game_window import GameWindowTracker
+from .gamebar_bridge import GameBarBridge
 from .flash_diagnostics import record
 from .target_media_controller import (TargetMediaController, foreground_media_target,
                                       default_media_target, activate_media_window)
@@ -23,8 +24,10 @@ from .flash_background import (PreFlashCache, compose_flash_image,
 from .flash_library import FlashPlaylist
 from .killconfirm_bridge import owns_kills
 from .kill_effect_presets import effective_kill_settings
+from .kill_feedback import KillFeedbackTracker, select_kill_icon
 from ..ui.kill_icon_label import KillIconLabel
 from ..ui.mvp_banner import MvpBanner
+from ..ui.custom_crosshair import CrosshairLayer
 
 
 class FlashSurface(QLabel):
@@ -53,6 +56,7 @@ class VisualSignals(QObject):
     minimize_game = Signal()
     restore_game = Signal()
     show_kill_icon = Signal(str)
+    kill_context = Signal(object)
     open_boss_key_target = Signal(str, str, int)  # target_type, target, delay(ms)
     close_browser = Signal()
     minimize_browser = Signal()
@@ -64,6 +68,10 @@ class OverlayWindow(QWidget):
         self.setAttribute(Qt.WA_TranslucentBackground)
         self.setAttribute(Qt.WA_ShowWithoutActivating)
         self.game_window = GameWindowTracker()
+        self.gamebar = GameBarBridge(self)
+        self.gamebar_enabled = False
+        self._gamebar_kill_until = 0.0
+        self._game_origin = None
         self._game_focused = False
         self._capture_scene_active = False
         self._last_game_geometry = None
@@ -84,12 +92,10 @@ class OverlayWindow(QWidget):
         # 不隐藏 flash_label，只通过透明度控制
 
         self.mvp_banner = MvpBanner(self)
-        self._mvp_preparation = None
-        self._mvp_preparation_geometry = None
-        self.mvp_banner._prewarm_cache.prepared.connect(self._mvp_prepared)
         self._mvp_banner_layout = normalize_mvp_banner_layout()
         self.mvp_banner.hide()
-        self.mvp_banner.playback_finished.connect(self._sync_media_visibility)
+        self.mvp_banner.playback_finished.connect(self._on_mvp_finished)
+        self.crosshair=CrosshairLayer(self)
 
 
         self.death_label = QLabel(self)
@@ -209,16 +215,62 @@ class OverlayWindow(QWidget):
         self._game_focused = focused
         hwnd = self.game_window.hwnd if focused else None
         geometry = self.game_window.client_geometry(hwnd) if hwnd else None
+        # Keep the last physical origin while focused: a transient geometry query
+        # failure must not push the widget back into full-canvas mode.
+        if geometry:
+            self._game_origin = tuple(geometry[:2])
+        elif not focused:
+            self._game_origin = None
+        self.gamebar.configure(self.gamebar_enabled and not self._preview_active, focused,
+                               (self.width(), self.height()), origin=self._game_origin,
+                               pixel_ratio=self.devicePixelRatioF())
         self.background_cache.set_context(hwnd, geometry, focused and self._capture_scene_active)
         self._sync_flash_visibility()
         self._sync_media_visibility()
 
     def _sync_media_visibility(self):
+        crosshair=getattr(self,'crosshair',None)
+        if crosshair is not None:
+            crosshair.setVisible(crosshair.enabled and self._game_focused and self._capture_scene_active
+                                 and not self._preview_active and not crosshair.suspended)
+            crosshair.raise_()
+        kill_visible=time.monotonic()<self._gamebar_kill_until
+        # Only the kill channel is routed to Game Bar. Flash, death and MVP stay
+        # on the Qt surfaces, and hiding Qt kill pixels requires a known game
+        # origin so the widget can place the icon at the right screen position.
+        routed = (self.gamebar_enabled and self.gamebar.active and not self._preview_active
+                  and self._game_origin is not None)
+        kill_routed = routed and kill_visible
+        native=getattr(self,'_native_kill_playback',None)
+        native_labels=native.labels if native is not None else []
+        for widget in (self.kill_icon_label, self.kill_video_widget, *native_labels):
+            active = kill_routed
+            if bool(widget.property('_gamebarMasked')) != active:
+                if active:
+                    from PySide6.QtGui import QRegion
+                    # Clipping avoids hideEvent clearing a running GIF/native
+                    # animation; its clock remains available for fallback.
+                    widget.setMask(QRegion(-1, -1, 1, 1))
+                else:
+                    widget.clearMask()
+                widget.setProperty('_gamebarMasked', active)
         self.mvp_banner.setVisible(
             self.mvp_banner.is_playing() and self._game_focused and not self._preview_active)
         has_content = any(not widget.isHidden() for widget in (
-            self.death_label, self.video_widget, self.kill_icon_label, self.kill_video_widget, self.mvp_banner))
+            self.death_label, self.video_widget, self.kill_icon_label, self.kill_video_widget, self.mvp_banner,
+            *native_labels, *((crosshair,) if crosshair is not None else ())))
+        kill_opacity=max(self.kill_icon_opacity_effect.opacity(),self.kill_video_opacity_effect.opacity())
+        if kill_visible and self.kill_icon_label.isHidden() and self.kill_video_widget.isHidden():kill_opacity=1.0
+        self.gamebar.update_layer('kill',visible=kill_visible,
+                                  opacity=kill_opacity,
+                                  geometry=list(self.kill_icon_label.geometry().getRect()))
         opacity = 1.0 if has_content and (self._game_focused or self._preview_active) else 0.0
+        if self.gamebar_enabled and self.gamebar.active and not self._preview_active:
+            # The whole Qt overlay may go fully transparent only when the Game Bar
+            # actually shows the routed kill icon and nothing else is playing.
+            if (self.death_label.isHidden() and self.video_widget.isHidden()
+                    and self.mvp_banner.isHidden() and (crosshair is None or crosshair.isHidden()) and kill_routed):
+                opacity=0.0
         if self.windowOpacity() != opacity:
             self.setWindowOpacity(opacity)
 
@@ -232,12 +284,16 @@ class OverlayWindow(QWidget):
         self._layout_media()
 
     def _sync_flash_visibility(self, *_):
+        # Flash is never routed to Game Bar in this scope; keep the Qt window
+        # visible even while the kill channel is connected.
         opacity = (self.flash_opacity_effect.opacity()
                    if self._game_focused or self._preview_active else 0.0)
         if abs(self.flash_label.windowOpacity() - opacity) > 0.001:
             self.flash_label.setWindowOpacity(opacity)
 
     def closeEvent(self, event):
+        from .native_kill_playback import clear_native
+        clear_native(self, close=True)
         self.hide_mvp_banner()
         self.mvp_banner.close()
         self.kill_icon_timer.stop()
@@ -245,6 +301,7 @@ class OverlayWindow(QWidget):
         self.kill_media_player.stop()
         self.kill_media_player.setSource(QUrl())
         self.background_cache.close()
+        self.gamebar.close()
         self.flash_label.close()
         super().closeEvent(event)
 
@@ -256,6 +313,7 @@ class OverlayWindow(QWidget):
     def _layout_media(self):
         self.death_label.setGeometry(self.rect())
         self.video_widget.setGeometry(self.rect())
+        self.crosshair.relayout()
 
         # 重新应用缩放模式，因为窗口大小变了
         if not self.flash_label.isHidden():
@@ -266,44 +324,16 @@ class OverlayWindow(QWidget):
         self._layout_kill_media()
 
         self._layout_mvp_banner()
-        self._prepare_mvp_for_geometry()
 
     def _layout_kill_media(self):
         rect = kill_icon_geometry(self.width(), self.height(), self.kill_icon_width,
                                   self.kill_icon_height, self.kill_icon_offset_x, self.kill_icon_offset_y)
         self.kill_icon_label.setGeometry(*rect)
         self.kill_video_widget.setGeometry(*rect)
+        native=getattr(self,'_native_kill_playback',None)
+        if native is not None:native.relayout()
 
-    def prepare_mvp_banner(self, steamid, content, layout):
-        if not steamid:
-            self._mvp_preparation = self._mvp_preparation_geometry = None
-            self.mvp_banner.cancel_prewarm()
-            return
-        previous_owner = self._mvp_preparation[0] if self._mvp_preparation else ''
-        if previous_owner and previous_owner != steamid:
-            self.hide_mvp_banner()
-        self._mvp_preparation = (steamid, dict(content), normalize_mvp_banner_layout(layout))
-        self._mvp_preparation_geometry = None
-        self._prepare_mvp_for_geometry()
-
-    def _prepare_mvp_for_geometry(self):
-        if self._mvp_preparation is None:
-            return
-        key = (self.width(), self.height(), self.devicePixelRatioF())
-        if key == self._mvp_preparation_geometry:
-            return
-        self._mvp_preparation_geometry = key
-        steamid, content, layout = self._mvp_preparation
-        rect = mvp_banner_rect(self.rect(), layout)
-        scale = min(rect.width() / MvpBanner.WIDTH, rect.height() / MvpBanner.HEIGHT)
-        self.mvp_banner.prewarm(steamid, content, scale * self.devicePixelRatioF())
-
-    def _mvp_prepared(self):
-        prepared = self.mvp_banner._prewarm_cache._ready
-        if prepared is not None:
-            record('mvp_banner_prewarmed', render_ms=round(prepared.render_ms, 2),
-                   cache_bytes=prepared.byte_size)
-
+    # MVP 只走 Qt 覆盖层；Game Bar 全屏适配代码已移除。
     def _layout_mvp_banner(self):
         self.mvp_banner.setGeometry(mvp_banner_rect(self.rect(), self._mvp_banner_layout))
 
@@ -313,6 +343,9 @@ class OverlayWindow(QWidget):
         self.mvp_banner.set_content(**content)
         self.mvp_banner.raise_()
         self.mvp_banner.play(duration_ms)
+        self._sync_media_visibility()
+
+    def _on_mvp_finished(self):
         self._sync_media_visibility()
 
     def hide_mvp_banner(self):
@@ -628,10 +661,26 @@ class OverlayWindow(QWidget):
         self.media_player.setSource(QUrl())  # 释放内存
         self._check_hide()
 
+    def set_kill_context(self, feedback):
+        self._next_kill_context = dict(feedback) if isinstance(feedback, dict) else None
+
     def show_kill_icon(self, path):
+        feedback = getattr(self, '_next_kill_context', None)
+        self._next_kill_context = None
         if not path or not os.path.exists(path):
             return
         self._update_geometry_to_game()
+        from .native_kill_playback import try_play_native
+        if try_play_native(self, path, feedback):
+            return
+        if self.gamebar_enabled and not self._preview_active and self._game_origin is not None:
+            self._gamebar_kill_until=time.monotonic()+max(3.6,self.kill_icon_gif_max_ms/1000+.1)
+            self.gamebar.present_path('kill',path,list(self.kill_icon_label.geometry().getRect()),
+                                      max_ms=self.kill_icon_gif_max_ms if path.lower().endswith('.gif') else 3500)
+        elif self._gamebar_kill_until:
+            # No usable game origin: never leave a stale Game Bar kill behind.
+            self._gamebar_kill_until=0.0
+            self.gamebar.clear('kill')
 
         # 停止可能正在运行的淡出动画和定时器
         self.kill_icon_fade_out.stop()
@@ -671,6 +720,8 @@ class OverlayWindow(QWidget):
         self._sync_media_visibility()
 
     def _on_kill_gif_finished(self):
+        self._gamebar_kill_until=0.0
+        self.gamebar.clear('kill')
         self.kill_icon_timer.stop()
         self.kill_icon_fade_in.stop()
         self.kill_icon_fade_out.stop()
@@ -678,6 +729,8 @@ class OverlayWindow(QWidget):
         self._check_hide()
 
     def hide_kill_icon(self):
+        from .native_kill_playback import clear_native
+        clear_native(self)
         self.kill_icon_timer.stop()
         self.kill_icon_fade_in.stop()
         self.kill_video_fade_in.stop()
@@ -688,6 +741,10 @@ class OverlayWindow(QWidget):
 
     def clear_kill_icon(self):
         """Immediately relinquish kill media, without the normal exit fade."""
+        from .native_kill_playback import clear_native
+        clear_native(self)
+        self._gamebar_kill_until=0.0
+        self.gamebar.clear('kill')
         self.kill_icon_timer.stop()
         for animation in (self.kill_icon_fade_in, self.kill_icon_fade_out,
                           self.kill_video_fade_in, self.kill_video_fade_out):
@@ -700,11 +757,15 @@ class OverlayWindow(QWidget):
         self._check_hide()
 
     def _on_kill_icon_fade_out_finished(self):
+        self._gamebar_kill_until=0.0
+        self.gamebar.clear('kill')
         self.kill_icon_label.hide()
         self.kill_icon_label.clear_media()
         self._check_hide()
 
     def _on_kill_video_fade_out_finished(self):
+        self._gamebar_kill_until=0.0
+        self.gamebar.clear('kill')
         self.kill_video_widget.hide()
         self.kill_media_player.stop()
         self.kill_media_player.setSource(QUrl()) # 释放视频内存
@@ -723,11 +784,13 @@ class VisualHandler(QObject):
         self.signals = VisualSignals()
 
         self.overlay = OverlayWindow()
+        self.config_manager.gamebar_bridge=self.overlay.gamebar
         self.signals.update_flash.connect(self.overlay.update_flash)
         self.overlay.preview_timer.timeout.connect(self._restore_flash_after_preview)
         self.signals.show_death.connect(self.overlay.show_death)
         self.signals.hide_death.connect(self.overlay.hide_death)
         self.signals.show_kill_icon.connect(self.overlay.show_kill_icon)
+        self.signals.kill_context.connect(self.overlay.set_kill_context)
 
         self.signals.minimize_game.connect(self._minimize_cs2)
         self.signals.restore_game.connect(self._restore_cs2)
@@ -791,11 +854,19 @@ class VisualHandler(QObject):
         self._visual_config_signature = signature
 
         self.visual_master_enabled = config.get('visual_master_enabled', True)
+        crosshair=getattr(self.overlay,'crosshair',None)
+        if crosshair is not None:
+            crosshair.configure(dict(config,crosshair_enabled=bool(self.visual_master_enabled and config.get('crosshair_enabled'))))
         self.flash_enabled = config.get('flash_enabled', False)
         self.flash_path = config.get('flash_path', '')
         self.flash_scale_mode = config.get('flash_scale_mode', 'stretch')
         self.flash_reduce_volume_enabled = config.get('flash_reduce_volume_enabled', False)
         self.flash_reduce_volume_percent = config.get('flash_reduce_volume_percent', 25)
+        self.overlay.gamebar_enabled=bool(config.get('gamebar_enabled',False))
+        self.overlay.gamebar.configure(self.overlay.gamebar_enabled,self.overlay._game_focused,
+                                       (self.overlay.width(),self.overlay.height()),
+                                       origin=self.overlay._game_origin,
+                                       pixel_ratio=self.overlay.devicePixelRatioF())
         if not (self.visual_master_enabled and self.flash_enabled and self.flash_reduce_volume_enabled):
             self._restore_flash_audio_reduction()
         presets = config.get('flash_presets', [])
@@ -824,6 +895,7 @@ class VisualHandler(QObject):
         self.boss_key_action = config.get('boss_key_action', 'none')
 
         kill_config = effective_kill_settings(config)
+        self._effective_kill_config = kill_config
         self.kill_icon_enabled = kill_config.get('kill_icon_enabled', False)
         self.kill_icon_is_advanced = kill_config.get('kill_icon_is_advanced', False)
         self.kill_icon_path = kill_config.get('kill_icon_path', '')
@@ -851,12 +923,27 @@ class VisualHandler(QObject):
             paths = paths[min(max(0, next_count-1), len(paths)-1):]
         # Warming farther slots can evict an already-ready immediate slot in a
         # small LRU. Only prepare the next configured native effect here.
-        paths = list(dict.fromkeys(path for path in paths if str(path).endswith('.killfx')))[:1]
-        self.overlay.kill_icon_label.prewarm_media(paths,
+        selected=list(dict.fromkeys(path for path in paths if path))[:1]
+        native=[path for path in selected if str(path).endswith('.killfx')]
+        from .native_kill_playback import NativePlayback
+        playback=getattr(self.overlay,'_native_kill_playback',None)
+        if playback is None:
+            playback=self.overlay._native_kill_playback=NativePlayback(self.overlay)
+        settings=getattr(self,'_effective_kill_config',{})
+        headshot=select_kill_icon(settings,next_count,True)
+        playback.prewarm_sources(list(dict.fromkeys(native+([headshot] if headshot.endswith('.killfx') else []))))
+        self.overlay.kill_icon_label.prewarm_media(native,
             (self.overlay.kill_icon_width, self.overlay.kill_icon_height))
+        if self.overlay.gamebar_enabled:
+            for path in selected:
+                self.overlay.gamebar.prepare_path(path,(self.overlay.kill_icon_width,self.overlay.kill_icon_height),
+                                                  self.overlay.kill_icon_gif_max_ms if path.lower().endswith('.gif') else 3500)
 
     def process_gsi(self, game_state: dict):
         self._update_config()
+        if not hasattr(self, '_kill_feedback'):
+            self._kill_feedback = KillFeedbackTracker()
+        feedback = self._kill_feedback.observe(game_state)
         map_name = game_state.get('map', {}).get('name', '')
         previous_map = getattr(self, '_kill_session_map', None)
         if map_name != previous_map and (previous_map is not None or map_name):
@@ -1035,23 +1122,14 @@ class VisualHandler(QObject):
                 self._last_match_kills = current_match_kills
                 current_round_kills = current_match_kills - self._round_start_kills
 
-                # 决定显示的图标
-                icon_to_show = ""
-                if self.kill_icon_is_advanced:
-                    icons = self.kill_icons_1_5 if isinstance(self.kill_icons_1_5, list) else []
-                    configured = [i for i, value in enumerate(icons) if isinstance(value, dict) and value.get('path')]
-                    idx = max(0, min(current_round_kills - 1, max(configured, default=0)))
-                    icon = icons[idx] if idx < len(icons) and isinstance(icons[idx], dict) else {}
-                    icon_to_show = icon.get('path', '')
-                    if not icon_to_show or not os.path.exists(icon_to_show):
-                        icon_to_show = self.kill_icon_path
-                else:
-                    icon_to_show = self.kill_icon_path
-                    if self.kill_icon_series:
-                        icon_to_show = self.kill_icon_series[min(max(0, current_round_kills-1), len(self.kill_icon_series)-1)]
+                icon_to_show = select_kill_icon(self._effective_kill_config, current_round_kills,
+                                               (feedback or {}).get('headshot'))
 
                 if not external_kills and icon_to_show and os.path.exists(icon_to_show):
-                    record('kill_icon_trigger', life_kills=current_round_kills)
+                    context = dict(feedback or {}, count=current_round_kills)
+                    record('kill_icon_trigger', life_kills=current_round_kills,
+                           headshot=context.get('headshot'), weapon=context.get('weapon', ''))
+                    self.signals.kill_context.emit(context)
                     self.signals.show_kill_icon.emit(icon_to_show)
                 self._prewarm_kill_effects(current_round_kills+1)
             elif current_match_kills < self._last_match_kills:

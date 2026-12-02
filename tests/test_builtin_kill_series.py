@@ -60,6 +60,45 @@ class BuiltinKillSeriesTests(unittest.TestCase):
         self.assertIsNotNone(preset); select_builtin_icon(config, preset)
         self.assertEqual(len(effective_kill_settings(config.get('visual'))['kill_icon_series']), 6)
 
+    def test_dagoujiao_default_reaches_epic_at_fifth_kill_with_matching_audio(self):
+        config = Config()
+        select_builtin_icon(config, library.find_entry('icon', 'preset:dagoujiao'))
+        active = effective_kill_settings(config.get('visual'))
+        self.assertEqual(len(active['kill_icon_series']), 5)
+        self.assertTrue(all(path.endswith('common__native.killfx')
+                            for path in active['kill_icon_series'][:4]))
+        self.assertTrue(active['kill_icon_series'][4].endswith('epic__native.killfx'))
+        for count in (1, 4, 5, 8):
+            with self.subTest(kill_count=count):
+                expected = 'common.wav' if count < 5 else 'epic.wav'
+                self.assertTrue(builtin_audio_override(config, count)[0].endswith(expected))
+        self.assertEqual(config.get('visual')['kill_icon_path'], 'my.gif')
+
+    def test_dagoujiao_animals_pack_is_selectable_with_its_own_paired_sound(self):
+        choices = [entry for entry in library.catalog_choices('icon') if entry['style'] == 'dagoujiao']
+        animals = next((entry for entry in choices if entry['id'] == 'preset:dagoujiao_animals'), None)
+        self.assertIsNotNone(animals)
+        # Ice dog and the other editable source images are slot choices, not packs.
+        self.assertEqual({entry['id'] for entry in choices}, {'preset:dagoujiao', 'preset:dagoujiao_animals'})
+        config = Config(); select_builtin_icon(config, animals)
+        paths = effective_kill_settings(config.get('visual'))['kill_icon_series']
+        self.assertEqual(len(paths), 5)
+        self.assertTrue(all(path.endswith('dagoujiao_animals__animals__native.killfx') for path in paths))
+        for count in (1, 5, 8):
+            with self.subTest(kill_count=count):
+                self.assertTrue(builtin_audio_override(config, count)[0].endswith(
+                    'dagoujiao__dagoujiao_animals__animals.mp3'))
+        self.assertEqual(config.get('visual')['kill_icon_path'], 'my.gif')
+
+    def test_old_dagoujiao_common_choice_migrates_to_the_complete_default_pack(self):
+        config = Config()
+        config.data['visual'].update(kill_icon_scheme='builtin', kill_icon_builtin={
+            'icon_id': 'native:icon:dagoujiao__killconfirm__textures__common.png', 'advanced': True})
+        paths = effective_kill_settings(config.get('visual'))['kill_icon_series']
+        self.assertEqual(len(paths), 5)
+        self.assertTrue(paths[-1].endswith('epic__native.killfx'))
+        self.assertTrue(builtin_audio_override(config, 5)[0].endswith('dagoujiao__dagoujiao__epic.wav'))
+
     def test_one_advanced_override_keeps_sixth_stage_of_base_scheme(self):
         config = Config(); select_builtin_icon(config, library.find_entry('icon', 'preset:crossfire'))
         select_builtin_icon(config, library.find_entry('icon', 'preset:doubao'), 0)

@@ -12,7 +12,7 @@ from qfluentwidgets import (
 )
 import os
 from ..logic.killconfirm_bridge import owns_kills
-from ..logic.kill_effect_presets import builtin_audio_override, set_scheme
+from ..logic.kill_effect_presets import builtin_audio_override, builtin_audio_rate, set_scheme
 import time
 from .components import EventConfigWidget, RETIRED_REALTIME_EVENTS
 from .event_dialog import AddEventDialog
@@ -660,6 +660,11 @@ class IntegratedSoundPage(QWidget):
 
     def _process_kill_events(self, game_state: dict, player: dict):
         """处理炸弹、击杀和死亡事件"""
+        from ..logic.kill_feedback import KillFeedbackTracker
+        tracker=getattr(self,'_kill_feedback',None)
+        if not isinstance(tracker,KillFeedbackTracker):
+            tracker=self._kill_feedback=KillFeedbackTracker()
+        self._last_kill_feedback=tracker.observe(game_state) or {}
         # 初始化之前的状态
         if not hasattr(self, 'previous_kills'):
             self.previous_kills = player.get('match_stats', {}).get('kills', 0)
@@ -896,6 +901,9 @@ class IntegratedSoundPage(QWidget):
             # 优先级：特定武器击杀 > 全局击杀
             played_sound = False
 
+            if self._last_kill_feedback.get('headshot') is True:
+                played_sound=self._play_kill_sound('headshot',None,self.round_kills)
+
             # 1. 尝试播放特定武器击杀音效 (必须满足武器名称精确匹配)
             if not played_sound and current_weapon:
                 played_sound = self._play_kill_sound('weapon_kill', current_weapon, self.round_kills)
@@ -930,11 +938,23 @@ class IntegratedSoundPage(QWidget):
         """播放击杀音效，支持高级连杀配置"""
         if owns_kills(self.config_manager):
             return True  # Handled externally; do not fall through to another local sound.
-        builtin = builtin_audio_override(self.config_manager, kill_count) if self.config_manager else None
+        if event_type=='headshot':
+            from ..logic.kill_feedback import configured_headshot_sound
+            selected=configured_headshot_sound(self._runtime_events,kill_count)
+            if selected is None:return False
+            self.sound_player.play_sound(*selected,channel='kill')
+            return True
+        headshot=getattr(self,'_last_kill_feedback',{}).get('headshot') is True
+        builtin = (builtin_audio_override(self.config_manager,kill_count,headshot=True) if headshot
+                   else builtin_audio_override(self.config_manager,kill_count)) if self.config_manager and event_type!='headshot' else None
         if builtin is not None:
             path, volume = builtin
             if path:
-                self.sound_player.play_sound(path, volume, channel='kill')
+                rate = builtin_audio_rate(self.config_manager, kill_count, headshot=headshot)
+                if rate == 1.:
+                    self.sound_player.play_sound(path, volume, channel='kill')
+                else:
+                    self.sound_player.play_sound(path, volume, channel='kill', playback_rate=rate)
             return True
         played = False
 
@@ -950,8 +970,9 @@ class IntegratedSoundPage(QWidget):
             # 检查事件类型和武器匹配
             # 对于全局击杀事件，只检查事件类型，不检查武器名称
             if config_event == event_type:
+                if event_type=='headshot' and config.get('enabled') is False:continue
                 # 当查找 weapon_kill 时，匹配传入的武器名称 (可能是特定武器，也可能是 'all_weapons')
-                if event_type == 'kill' or (event_type == 'weapon_kill' and config_weapon == weapon_name):
+                if event_type in ('kill','headshot') or (event_type == 'weapon_kill' and config_weapon == weapon_name):
                     print(f"[GSI音效] 找到匹配的配置!")
 
                     sound_path = config.get('sound')

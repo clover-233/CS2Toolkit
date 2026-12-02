@@ -248,13 +248,13 @@ class AddEventDialog(MessageBoxBase):
     def _update_ui_state_for_event_type(self, index):
         # 根据事件类型索引更新UI控件状态
         # 只有击杀类事件显示连杀配置选项
-        if index in [1, 5]: # 1:全局击杀 5:使用武器击杀
+        if REALTIME_EVENT_MAPPING.get(index) in ('kill','weapon_kill','headshot'):
             self.advanced_checkbox.show()
         else:
             self.advanced_checkbox.hide()
             self.advanced_checkbox.setChecked(False)
             
-        if index == 1:  # 全局击杀（全局事件）
+        if REALTIME_EVENT_MAPPING.get(index) in ('kill','headshot'):
             self.weapon_name_input.setCurrentText("全局事件")
             self.weapon_name_label.hide()
             self.weapon_name_input.hide()
@@ -370,12 +370,14 @@ class AddEventDialog(MessageBoxBase):
         event_type = event_mapping.get(event_index, "active")
         
         # 为全局事件设置正确的武器名称
-        if event_index == 1:  # 全局事件
+        if event_type in ('kill','headshot'):
             weapon_name = "全局事件"
         
         # 为事件生成名称
         if event_index == 1:
             name = "全局击杀音效"
+        elif event_type=='headshot':
+            name='爆头击杀音效'
         else:
             name = f"{weapon_name}_{event_type}"
         

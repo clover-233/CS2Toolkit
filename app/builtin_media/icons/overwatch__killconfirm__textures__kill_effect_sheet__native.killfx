@@ -2,11 +2,15 @@
   "version": 1,
   "image_id": "icon:overwatch__killconfirm__textures__kill_effect_sheet.png",
   "animation": {
-    "type": "atlas",
-    "duration_ms": 870,
-    "fps": 30,
-    "columns": 7,
-    "rows": 3,
-    "frames": 21
-  }
+    "type": "native",
+    "profile": "overwatch",
+    "duration_ms": 868,
+    "fps": 60
+  },
+  "provenance": {
+    "project": "eachkinji/KillConfirmGameBar",
+    "commit": "db0b8dbe920b7fe8716655e520629f762e111454",
+    "portion": "source-derived multi-part HUD; GSI headshot counters; estimated presentation rewards"
+  },
+  "hud": true
 }

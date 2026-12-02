@@ -56,6 +56,35 @@ class ReleaseClientTests(unittest.TestCase):
         self.assertEqual((selected.source, selected.version), ('gitee', '1.6.1'))
         self.assertEqual(self.requests, ['/gitee', '/checksum'])
 
+    def test_7z_is_preferred_while_zip_compatibility_descriptor_remains_independent(self):
+        release=self.release('github',version='1.6.6')
+        asset={'name':'CS2Toolkit_v1.6.6.7z','url':self.base+'/7z',
+               'digest':'sha256:'+'a'*64}
+        release['assets'].append(asset)
+        # A legacy ZIP-only descriptor with the same stem must not be applied to 7z.
+        release['assets'].append({'name':'CS2Toolkit_v1.6.6.update.json','url':self.base+'/zip-description'})
+        self.routes['/zip-description']=(200,{'schema':1,'version':'1.6.6','archive':'CS2Toolkit_v1.6.6.zip','sha256':'b'*64})
+        self.routes['/gitee']=(200,[release])
+        selected=next(self.client.candidates('1.6.5'))
+        self.assertEqual(selected.name,'CS2Toolkit_v1.6.6.7z')
+        self.assertEqual(selected.sha256,'a'*64)
+
+    def test_zip_candidate_remains_available_if_7z_download_or_decode_fails(self):
+        release=self.release('github',version='1.6.6')
+        release['assets'].append({'name':'CS2Toolkit_v1.6.6.7z','url':self.base+'/7z','digest':'sha256:'+'a'*64})
+        self.routes['/gitee']=(200,[release]);self.routes['/github']=(200,[]);self.routes['/fork']=(200,[])
+        candidates=list(self.client.candidates('1.6.5'))
+        self.assertEqual([Path(item.name).suffix for item in candidates],['.7z','.zip'])
+
+    def test_invalid_7z_checksum_falls_back_to_valid_zip_from_same_release(self):
+        release=self.release('github',version='1.6.6')
+        release['assets'].append({'name':'CS2Toolkit_v1.6.6.7z','url':self.base+'/7z'})
+        self.routes['/gitee']=(200,[release])
+        selected=next(self.client.candidates('1.6.5'))
+        self.assertTrue(selected.name.endswith('.zip'))
+        self.assertEqual(selected.source,'gitee')
+        self.assertTrue(any(error.get('stage')=='checksum' for error in self.client.errors))
+
     def test_failed_primary_and_secondary_reach_fork(self):
         self.routes['/gitee'] = (503, b'offline')
         self.routes['/github'] = (200, [])

@@ -4,6 +4,7 @@ import os
 os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 from pathlib import Path
 import tempfile
+import subprocess
 import threading
 import time
 import unittest
@@ -111,6 +112,21 @@ class UpdateControllerTests(unittest.TestCase):
             self.updater.shutdown()
             self.updater.shutdown()
             self.assertEqual(launch.call_count, 1)
+
+    @unittest.skipUnless(Path('C:/Program Files/7-Zip/7z.exe').is_file(),'7-Zip fixture builder unavailable')
+    def test_7z_download_reaches_verified_ready_plan_before_exit_install(self):
+        self.archive=self.root/'release.7z'
+        subprocess.run(['C:/Program Files/7-Zip/7z.exe','a','-t7z','-m0=LZMA2','-bso0','-bsp0',
+                        str(self.archive),'.'],cwd=self.built,check=True)
+        self.release=Release('gitee','1.6.0','CS2Toolkit.7z','https://example.com/package',
+                             file_sha256(self.archive),self.manifest['build_id'])
+        self.check()
+        self.assertEqual([state for state,_ in self.states],['downloading','ready'])
+        self.assertEqual((self.install/'UserAlias.exe').read_bytes(),b'old exe')
+        self.assertTrue((self.cache/'pending.json').is_file())
+        with patch('app.updates.controller.launch_install') as launch:
+            self.updater.shutdown()
+            launch.assert_called_once()
 
     def test_current_build_receipt_prevents_repeated_downloads(self):
         for path in self.built.iterdir():

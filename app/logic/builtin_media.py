@@ -7,14 +7,21 @@ STYLE_NAMES = {'apex': 'Apex 英雄', 'battlefield1': '战地 1', 'battlefield4'
                'battlefield5': '战地 5', 'battlefield2042': '战地 2042', 'crossfire': '穿越火线',
                'csol': '反恐精英 Online', 'deltaforce': '三角洲行动', 'valorant': '无畏契约',
                'modernwarfare2019': '使命召唤：现代战争', 'overwatch': '守望先锋',
-               'pubg': '绝地求生', 'doubao': '豆包', 'dagoujiao': '大狗叫', 'custommodule': '自定义模块'}
+               'pubg': '绝地求生', 'doubao': '豆包', 'dagoujiao': '大狗叫', 'custommodule': '无畏契约（自定义模块）'}
 EXTENSIONS = {'icon': {'.png', '.jpg', '.jpeg', '.webp', '.gif', '.bmp', '.killfx'},
               'audio': {'.wav', '.mp3'}}
 
 
-@lru_cache(maxsize=1)
+_library_override = None
+
+
+def set_library_root(path):
+    global _library_override
+    _library_override = Path(path) if path is not None else None
+
+
 def library_root():
-    return Path(__file__).resolve().parents[1] / 'builtin_media'
+    return _library_override or Path(__file__).resolve().parents[1] / 'builtin_media'
 
 
 def _relative(entry):
@@ -71,7 +78,12 @@ def _presets(path, modified, size):
                 or not isinstance(preset.get('id'), str)):
             continue
         # Derive the preview path from a validated member, never an arbitrary path.
-        result.append(dict(preset, kind='icon', file=raw[series[0]]['file'], native_effect=True))
+        item=dict(preset, kind='icon', file=raw[series[0]]['file'], native_effect=True)
+        heads=item.get('headshot_series')
+        if heads is not None and (not isinstance(heads,list) or len(heads) not in (1,len(series))
+                                  or any(not isinstance(identity,str) or identity not in raw for identity in heads)):
+            item.pop('headshot_series',None)
+        result.append(item)
     return tuple(result)
 
 

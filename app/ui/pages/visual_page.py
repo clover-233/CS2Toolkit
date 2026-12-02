@@ -1,14 +1,22 @@
 import os
 from ...logic.flash_background import flash_image_extensions
-from ...logic.kill_icon_config import apply_gif_size_default, gif_max_duration_ms, kill_icon_offsets
+from ...logic.kill_icon_config import (apply_gif_size_default, gif_max_duration_ms,
+                                       kill_icon_geometry, kill_icon_offsets,
+                                       kill_icon_preview_layout)
+from ...logic import kill_icon_schemes as kill_schemes
 from ..kill_icon_label import KillIconLabel
+from ..kill_icon_screen_preview import KillIconScreenPreview
 from ..killconfirm_binding_dialog import KillConfirmBindingDialog
 from ..builtin_media_dialog import BuiltinMediaDialog
 from ..dialog_scrolling import fit_dialog_contents
 from ...logic.kill_effect_presets import (effective_kill_settings, select_builtin_icon,
-                                         set_scheme, set_kill_option)
-from PySide6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QLabel, QFileDialog, QColorDialog
-from PySide6.QtCore import Qt, QTimer, QSize, QPropertyAnimation, QSignalBlocker
+                                         set_kill_option)
+from ...logic.gamebar_bridge import installed_state_dir
+from ...logic.gamebar_install import bundled_widget, bundled_installer
+from PySide6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QFileDialog,
+                              QColorDialog, QInputDialog)
+from PySide6.QtCore import Qt, QTimer, QSize, QPropertyAnimation, QSignalBlocker, QUrl, QProcess, QRect
+from PySide6.QtGui import QDesktopServices, QColor, QPainter, QPen, QPixmap, QGuiApplication
 from shiboken6 import isValid
 from qfluentwidgets import (ScrollArea, SettingCardGroup, SettingCard,
                            PushSettingCard, PushButton, FluentIcon as FIF, LineEdit, MessageBoxBase, SubtitleLabel, BodyLabel, SwitchButton, Slider, InfoBar, DoubleSpinBox, ComboBox, SpinBox)
@@ -45,7 +53,7 @@ class CompatibilityDialog(MessageBoxBase):
     def __init__(self, config_manager, parent=None):
         super().__init__(parent)
         self.config_manager = config_manager
-        self.titleLabel = SubtitleLabel("兼容性", self)
+        self.titleLabel = SubtitleLabel("全屏局部覆盖与 Game Bar 配置", self)
         self.viewLayout.addWidget(self.titleLabel)
 
         self.borderless_switch = SwitchButton(self)
@@ -58,30 +66,71 @@ class CompatibilityDialog(MessageBoxBase):
         borderless_layout.addStretch()
         borderless_layout.addWidget(self.borderless_switch)
         self.viewLayout.addLayout(borderless_layout)
-        borderless_hint = BodyLabel("通过工具启动游戏时附加 -windowed -noborder，更改后需重启游戏。")
+        borderless_hint = BodyLabel("通过工具启动游戏时附加 -windowed -noborder，更改后需重启游戏。独占全屏只保证击杀图标；MVP 横幅、闪光、死亡画面等效果需要此项并选择无边框窗口模式。")
         borderless_hint.setWordWrap(True)
         self.viewLayout.addWidget(borderless_hint)
 
-        self.vulkan_switch = SwitchButton(self)
-        self.vulkan_switch.setOnText("开")
-        self.vulkan_switch.setOffText("关")
-        self.vulkan_switch.setChecked(config_manager.get("launch_use_vulkan", False))
-        self.vulkan_switch.checkedChanged.connect(self._on_vulkan_changed)
-        vulkan_layout = QHBoxLayout()
-        vulkan_layout.addWidget(BodyLabel("Vulkan 兼容启动（需重启）"))
-        vulkan_layout.addStretch()
-        vulkan_layout.addWidget(self.vulkan_switch)
-        self.viewLayout.addLayout(vulkan_layout)
-        vulkan_hint = BodyLabel("仅通过工具启动游戏时附加 -vulkan。全屏模式可能遮挡闪光和击杀图标，建议使用全屏窗口化；此开关不保证独占全屏覆盖。")
-        vulkan_hint.setWordWrap(True)
-        self.viewLayout.addWidget(vulkan_hint)
-        self.widget.setMinimumWidth(420)
+        self.gamebar_switch = SwitchButton(self)
+        self.gamebar_switch.setOnText('开');self.gamebar_switch.setOffText('关')
+        self.gamebar_switch.setChecked(bool(config_manager.get('visual',{}).get('gamebar_enabled',False)))
+        self.gamebar_switch.checkedChanged.connect(self._on_gamebar_changed)
+        row=QHBoxLayout();row.addWidget(BodyLabel('Game Bar 局部覆盖（击杀图标）'))
+        row.addStretch();row.addWidget(self.gamebar_switch);self.viewLayout.addLayout(row)
+        tutorial=BodyLabel('全屏局部效果配置步骤\n'
+            '1. 首次点击“安装覆盖组件”，本地测试包可能需要管理员确认安装组件证书。\n'
+            '2. 按 Win+G 打开 Game Bar，进入“小组件”菜单。\n'
+            '3. 选择“CS2 工具箱 · 击杀图标”，点击窗口上的图钉固定。\n'
+            '4. 在 Game Bar 开启“鼠标穿透”，让游戏正常接收鼠标操作。\n'
+            '5. 再按 Win+G 关闭编辑界面。独占全屏下可显示击杀图标；MVP 横幅、闪光、死亡画面等效果仍请使用无边框窗口模式。',self)
+        tutorial.setWordWrap(True);self.viewLayout.addWidget(tutorial)
+        buttons=QHBoxLayout()
+        self.install_gamebar_btn=PushButton('安装覆盖组件',self)
+        self.install_gamebar_btn.clicked.connect(self._install_gamebar)
+        self.open_gamebar_btn=PushButton('打开 Game Bar（Win+G）',self)
+        self.open_gamebar_btn.clicked.connect(lambda:QDesktopServices.openUrl(QUrl('ms-gamebar:')))
+        buttons.addWidget(self.install_gamebar_btn);buttons.addWidget(self.open_gamebar_btn)
+        self.viewLayout.addLayout(buttons)
+        self.gamebar_status=BodyLabel('',self);self.gamebar_status.setWordWrap(True)
+        self.viewLayout.addWidget(self.gamebar_status)
+        self.status_timer=QTimer(self);self.status_timer.timeout.connect(self._refresh_status)
+        self.status_timer.start(1000);self._refresh_status()
+        self.widget.setMinimumWidth(500)
 
     def _on_borderless_changed(self, checked):
         self.config_manager.set("launch_borderless", checked)
 
-    def _on_vulkan_changed(self, checked):
-        self.config_manager.set("launch_use_vulkan", checked)
+    def _on_gamebar_changed(self,checked):
+        visual=dict(self.config_manager.get('visual',{}));visual['gamebar_enabled']=bool(checked)
+        self.config_manager.set('visual',visual)
+        self._refresh_status()
+
+    def _refresh_status(self):
+        bridge=getattr(self.config_manager,'gamebar_bridge',None)
+        self.gamebar_status.setText(bridge.status if bridge else (
+            '组件已安装；请按教程打开并固定。' if installed_state_dir() else '尚未安装配套覆盖组件。'))
+
+    def _install_gamebar(self):
+        package=bundled_widget()
+        if package is None:
+            InfoBar.warning('缺少覆盖组件','请使用包含 Game Bar 组件的完整测试包。',parent=self,duration=6000)
+            return
+        installer = bundled_installer()
+        if installer is not None:
+            from ...logic.gamebar_install import start_widget_installer
+            try:
+                start_widget_installer(installer)
+                started = True
+            except OSError:
+                started = False
+        else:
+            started = QDesktopServices.openUrl(QUrl.fromLocalFile(str(package)))
+        if not started:
+            InfoBar.error('无法打开组件安装程序','请打开完整测试包中的 gamebar_package 手动安装。',
+                          parent=self,duration=6000)
+
+    def hideEvent(self,event):
+        if hasattr(self,'status_timer'):self.status_timer.stop()
+        super().hideEvent(event)
 
 
 class VisualConfigDialog(MessageBoxBase):
@@ -349,17 +398,71 @@ class VisualConfigDialog(MessageBoxBase):
         self.visual_config['death_scale_mode'] = val
         self.config_manager.set('visual', self.visual_config)
 
+class KillPositionPreview(QWidget):
+    """Small letterboxed game screen showing the configured icon rectangle."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setMinimumSize(190, 110)
+        self.reference = (1920, 1080)
+        self.icon_size = (120, 120)
+        self.offsets = (0, 0)
+        self.caption = ''
+        self.pixmap = None
+
+    def set_state(self, reference, icon_size, offsets, pixmap=None, caption=''):
+        self.reference = tuple(int(value) for value in reference)
+        self.icon_size = tuple(int(value) for value in icon_size)
+        self.offsets = tuple(int(value) for value in offsets)
+        self.pixmap = pixmap
+        self.caption = caption
+        self.update()
+
+    def paintEvent(self, event):
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.Antialiasing)
+        painter.fillRect(self.rect(), QColor(24, 28, 35))
+        screen, icon = kill_icon_preview_layout(
+            self.reference[0], self.reference[1], self.width(), self.height(),
+            self.icon_size[0], self.icon_size[1], self.offsets[0], self.offsets[1],
+            margin=10)
+        screen_rect = QRect(*screen)
+        icon_rect = QRect(*icon)
+        painter.fillRect(screen_rect, QColor(52, 58, 70))
+        painter.setPen(QPen(QColor(120, 128, 142), 1))
+        painter.drawRect(screen_rect)
+        painter.setPen(QPen(QColor(110, 118, 132, 120), 1, Qt.DashLine))
+        painter.drawLine(screen_rect.center().x(), screen_rect.top(),
+                         screen_rect.center().x(), screen_rect.bottom())
+        painter.drawLine(screen_rect.left(), screen_rect.center().y(),
+                         screen_rect.right(), screen_rect.center().y())
+        if self.pixmap is not None and not self.pixmap.isNull():
+            painter.drawPixmap(icon_rect, self.pixmap)
+        painter.setPen(QColor(220, 226, 236))
+        font = painter.font()
+        font.setPointSize(8)
+        painter.setFont(font)
+        for line_number, line in enumerate(self.caption.split('\n') if self.caption else ()):
+            painter.drawText(12, 18 + line_number * 14, line)
+        painter.end()
+
+
 class KillIconDialog(MessageBoxBase):
-    def __init__(self, config_manager, parent=None):
+    def __init__(self, config_manager, parent=None, reference_provider=None, screen_preview=None):
         super().__init__(parent)
         self.config_manager = config_manager
+        self.reference_provider = reference_provider
+        self.screen_preview = screen_preview
         self.visual_config = self.config_manager.get('visual', {})
+        self._preview_pixmaps = {}
         icons = self.visual_config.get('kill_icons_1_5', [])
         icons = icons if isinstance(icons, list) else []
         self.visual_config['kill_icons_1_5'] = [dict(icons[i]) if i < len(icons) and isinstance(icons[i], dict)
                                                else {} for i in range(max(5, min(50, len(icons))))]
-        if self.visual_config.get('kill_icon_scheme') != 'builtin' and apply_gif_size_default(self.visual_config):
-            self.config_manager.set('visual', self.visual_config)
+        if self.visual_config.get('kill_icon_scheme') != 'builtin':
+            apply_gif_size_default(self.visual_config)
+        kill_schemes.ensure_schemes(self.visual_config)
+        self.config_manager.set('visual', self.visual_config)
         self.display_config = effective_kill_settings(self.visual_config)
         self._setup_ui()
 
@@ -369,10 +472,14 @@ class KillIconDialog(MessageBoxBase):
         scheme_layout = QHBoxLayout()
         scheme_layout.addWidget(BodyLabel('当前方案:', self))
         self.scheme_combo = ComboBox(self)
-        self.scheme_combo.addItems(['自定义', '内置方案（自动匹配音效）'])
-        self.scheme_combo.setCurrentIndex(1 if self.visual_config.get('kill_icon_scheme') == 'builtin' else 0)
-        self.scheme_combo.setToolTip('自定义配置单独保留；切换内置方案不会覆盖原有图标和音效。')
+        self.scheme_combo.setToolTip('自定义方案各自保存素材、尺寸和位置；切换内置方案不会覆盖自定义方案。')
         scheme_layout.addWidget(self.scheme_combo, 1)
+        self.new_scheme_btn = PushButton('新建方案', self)
+        self.new_scheme_btn.clicked.connect(lambda: self._add_scheme())
+        self.rename_scheme_btn = PushButton('重命名', self)
+        self.rename_scheme_btn.clicked.connect(lambda: self._rename_scheme())
+        scheme_layout.addWidget(self.new_scheme_btn)
+        scheme_layout.addWidget(self.rename_scheme_btn)
         self.viewLayout.addLayout(scheme_layout)
         self.binding_btn = PushButton('接入 / 管理 KillConfirm 5.0', self)
         self.binding_btn.clicked.connect(self._open_killconfirm_binding)
@@ -413,6 +520,19 @@ class KillIconDialog(MessageBoxBase):
         self.builtin_btn.clicked.connect(lambda: self._choose_builtin_icon())
         selection_layout.addWidget(self.builtin_btn)
         basic_layout.addLayout(selection_layout)
+        self.global_headshot_row=QWidget(self)
+        headshot_layout=QHBoxLayout(self.global_headshot_row);headshot_layout.setContentsMargins(0,0,0,0)
+        headshot_layout.addWidget(BodyLabel('全局爆头素材:',self))
+        self.global_headshot_label=BodyLabel(self._path_caption(self.display_config.get('kill_icon_headshot_path','')),self)
+        headshot_layout.addWidget(self.global_headshot_label,1)
+        for caption,callback in (('添加爆头素材',lambda:self._browse_headshot()),
+                                 ('清除',lambda:self._apply_headshot('')),
+                                 ('预览',lambda:self._preview_headshot())):
+            button=PushButton(caption,self);button.clicked.connect(callback);headshot_layout.addWidget(button)
+            if caption=='预览':button.setObjectName('headshotPreviewGlobal')
+        basic_layout.addWidget(self.global_headshot_row)
+        self.headshot_hint=BodyLabel('爆头优先使用该连杀专用素材，其次使用全局爆头素材；未配置时仍使用普通素材。内置风格自动匹配原版爆头效果。',self)
+        self.headshot_hint.setWordWrap(True);basic_layout.addWidget(self.headshot_hint)
 
         # 高级设置开关
         adv_switch_layout = QHBoxLayout()
@@ -426,7 +546,13 @@ class KillIconDialog(MessageBoxBase):
         adv_switch_layout.addWidget(self.adv_switch)
         basic_layout.addLayout(adv_switch_layout)
 
-        # 图标宽度设置
+        # 尺寸 / 位置与实时预览并排，避免预览被挤出可视区域
+        sizing_layout = QHBoxLayout()
+        sizing_layout.setSpacing(12)
+        controls_layout = QVBoxLayout()
+        controls_layout.setSpacing(6)
+        controls_layout.setContentsMargins(0, 0, 0, 0)
+
         width_layout = QHBoxLayout()
         width_layout.addWidget(BodyLabel("图标宽度:"))
         self.width_slider = Slider(Qt.Horizontal, self)
@@ -438,9 +564,8 @@ class KillIconDialog(MessageBoxBase):
 
         width_layout.addWidget(self.width_slider, 1)
         width_layout.addWidget(self.width_value_label)
-        basic_layout.addLayout(width_layout)
+        controls_layout.addLayout(width_layout)
 
-        # 图标高度设置
         height_layout = QHBoxLayout()
         height_layout.addWidget(BodyLabel("图标高度:"))
         self.height_slider = Slider(Qt.Horizontal, self)
@@ -452,7 +577,7 @@ class KillIconDialog(MessageBoxBase):
 
         height_layout.addWidget(self.height_slider, 1)
         height_layout.addWidget(self.height_value_label)
-        basic_layout.addLayout(height_layout)
+        controls_layout.addLayout(height_layout)
 
         offset_x, offset_y = kill_icon_offsets(self.display_config)
         for axis, label, value, symbols in (('x', '水平位置:', offset_x, ('←', '→')),
@@ -462,6 +587,7 @@ class KillIconDialog(MessageBoxBase):
             spin = SpinBox(self)
             spin.setRange(-8192, 8192)
             spin.setSuffix(' px')
+            spin.setMinimumWidth(96)
             spin.setValue(value)
             spin.setToolTip('负值向左 / 向上，正值向右 / 向下；仅调整工具箱内置图标。')
             spin.valueChanged.connect(lambda number, coordinate=axis: self._on_position_changed(coordinate, number))
@@ -480,7 +606,42 @@ class KillIconDialog(MessageBoxBase):
             else:
                 self.y_spin = spin
                 self.move_up_btn, self.move_down_btn = buttons
-            basic_layout.addLayout(row)
+            controls_layout.addLayout(row)
+        controls_layout.addStretch()
+
+        preview_layout = QVBoxLayout()
+        preview_layout.setSpacing(6)
+        preview_header = QHBoxLayout()
+        preview_header.addWidget(BodyLabel('位置预览:', self))
+        preview_header.addStretch()
+        self.preview_resolution = ComboBox(self)
+        self.preview_resolution.setFixedWidth(130)
+        for label, size in (('当前游戏 / 屏幕', None), ('800 × 600', (800, 600)),
+                            ('1024 × 768', (1024, 768)), ('1280 × 720', (1280, 720)),
+                            ('1600 × 900', (1600, 900)), ('1920 × 1080', (1920, 1080)),
+                            ('2560 × 1440', (2560, 1440)), ('3840 × 2160', (3840, 2160))):
+            self.preview_resolution.addItem(label, userData=size)
+        self.preview_resolution.currentIndexChanged.connect(self._update_position_preview)
+        preview_header.addWidget(self.preview_resolution)
+        preview_layout.addLayout(preview_header)
+        self.position_preview = KillPositionPreview(self)
+        preview_layout.addWidget(self.position_preview, 1)
+        playback_row=QHBoxLayout();playback_row.addWidget(BodyLabel('预览杀数:',self))
+        self.position_preview_count=SpinBox(self);self.position_preview_count.setRange(1,50)
+        self.position_preview_count.setValue(1);self.position_preview_count.valueChanged.connect(self._update_position_preview)
+        playback_row.addWidget(self.position_preview_count)
+        self.replay_screen_btn=PushButton('重播实际效果',self)
+        self.replay_screen_btn.clicked.connect(self._replay_screen_preview);playback_row.addWidget(self.replay_screen_btn)
+        preview_layout.addLayout(playback_row)
+        self.screen_preview_status=BodyLabel('实际效果通过 Qt 显示；不播放音效。',self)
+        self.screen_preview_status.setWordWrap(True);preview_layout.addWidget(self.screen_preview_status)
+        if self.screen_preview is not None and hasattr(self.screen_preview,'thumbnailReady'):
+            self.screen_preview.thumbnailReady.connect(self._screen_preview_thumbnail)
+            self.screen_preview.playbackStatus.connect(self.screen_preview_status.setText)
+
+        sizing_layout.addLayout(controls_layout, 1)
+        sizing_layout.addLayout(preview_layout, 1)
+        basic_layout.addLayout(sizing_layout)
 
         duration_layout = QHBoxLayout()
         duration_layout.addWidget(BodyLabel("GIF 最长播放时间:"))
@@ -501,6 +662,8 @@ class KillIconDialog(MessageBoxBase):
         self.adv_layout = QVBoxLayout(self.adv_container)
         self.adv_layout.setContentsMargins(0, 0, 0, 0)
         self.adv_labels = []
+        self.headshot_labels=[]
+        self._headshot_rows=[]
         self._adv_rows = []
         icons_config = self.display_config.get('kill_icons_1_5', [{} for _ in range(5)])
         for i in range(max(5, min(50, len(icons_config)))):
@@ -526,14 +689,18 @@ class KillIconDialog(MessageBoxBase):
         self.preview_label.failed.connect(self._clear_preview)
         self.preview_label.finished.connect(self._clear_preview)
 
+        self._rebuild_scheme_combo()
         self._update_visibility()
         self.scheme_combo.currentIndexChanged.connect(self._scheme_changed)
         self.widget.setMinimumWidth(600)
         self.contents_scroll = fit_dialog_contents(self)
+        self._update_position_preview()
 
     def _append_icon_row(self, index, path=''):
         row = QWidget(self.adv_container)
-        layout = QHBoxLayout(row); layout.setContentsMargins(0, 0, 0, 0)
+        outer=QVBoxLayout(row);outer.setContentsMargins(0,0,0,0)
+        layout = QHBoxLayout(); layout.setContentsMargins(0, 0, 0, 0)
+        outer.addLayout(layout)
         layout.addWidget(BodyLabel(f'{index+1} 杀图标:', row))
         label = BodyLabel(self._path_caption(path), row); label.setToolTip(path)
         layout.addWidget(label, 1)
@@ -544,6 +711,16 @@ class KillIconDialog(MessageBoxBase):
         preview = PushButton('预览', row)
         preview.clicked.connect(lambda checked=False, idx=index: self._preview_icon(idx))
         for button in (choose, builtin, preview): layout.addWidget(button)
+        headshot_row=QWidget(row);hs=QHBoxLayout(headshot_row);hs.setContentsMargins(14,0,0,0)
+        hs.addWidget(BodyLabel(f'{index+1} 杀爆头:',row))
+        hs_label=BodyLabel('使用全局爆头素材 / 普通素材',row);hs.addWidget(hs_label,1)
+        for caption,callback in (('添加爆头素材',lambda checked=False,idx=index:self._browse_headshot(idx)),
+                                 ('清除',lambda checked=False,idx=index:self._apply_headshot('',idx)),
+                                 ('预览',lambda checked=False,idx=index:self._preview_headshot(idx))):
+            button=PushButton(caption,row);button.clicked.connect(callback);hs.addWidget(button)
+            if caption=='预览':button.setObjectName(f'headshotPreviewSlot{index+1}')
+        outer.addWidget(headshot_row)
+        self.headshot_labels.append(hs_label);self._headshot_rows.append(headshot_row)
         if hasattr(self, 'add_kill_slot_btn'):
             self.adv_layout.insertWidget(self.adv_layout.count()-1, row)
         else:
@@ -570,20 +747,226 @@ class KillIconDialog(MessageBoxBase):
         name = os.path.basename(path) if path else '未选择'
         return name if len(name) <= 24 else name[:21] + '…'
 
+    def _rebuild_scheme_combo(self):
+        entries = kill_schemes.scheme_entries(self.visual_config)
+        active_id = self.visual_config.get('kill_icon_custom_id')
+        builtin = self.visual_config.get('kill_icon_scheme') == 'builtin'
+        with QSignalBlocker(self.scheme_combo):
+            self.scheme_combo.clear()
+            for entry in entries:
+                self.scheme_combo.addItem(entry['name'], userData=('custom', entry['id']))
+            self.scheme_combo.addItem('内置连杀风格', userData=('builtin', None))
+            if builtin:
+                index = self.scheme_combo.count()-1
+            else:
+                index = next((position for position in range(len(entries))
+                              if entries[position]['id'] == active_id), 0)
+            self.scheme_combo.setCurrentIndex(index)
+        self._update_scheme_buttons()
+
     def _scheme_changed(self, index):
-        if index == 1 and not self.visual_config.get('kill_icon_builtin', {}).get('icon_id'):
-            self._choose_builtin_icon()
-        else:
-            set_scheme(self.config_manager, 'builtin' if index == 1 else 'custom')
-        self.visual_config = self.config_manager.get('visual', {})
+        data = self.scheme_combo.itemData(index)
+        if not isinstance(data, tuple) or len(data) != 2:
+            return
+        kind, scheme_id = data
+        if self.visual_config.get('kill_icon_scheme') != 'builtin':
+            kill_schemes.sync_active(self.visual_config)
+        if kind == 'builtin':
+            self.visual_config['kill_icon_scheme'] = 'builtin'
+            self.config_manager.set('visual', self.visual_config)
+            self._refresh_scheme_controls()
+            builtin = self.visual_config.get('kill_icon_builtin')
+            if not isinstance(builtin, dict) or not builtin.get('icon_id'):
+                QTimer.singleShot(0, self._choose_builtin_icon)
+            return
+        try:
+            kill_schemes.activate(self.visual_config, scheme_id)
+        except ValueError:
+            self._rebuild_scheme_combo()
+            return
+        self.config_manager.set('visual', self.visual_config)
         self._refresh_scheme_controls()
 
+    def _sync_custom_scheme(self):
+        """Mirror live custom edits into the active named scheme."""
+        if self.visual_config.get('kill_icon_scheme') != 'builtin':
+            kill_schemes.sync_active(self.visual_config)
+
+    def _add_scheme(self, name=None):
+        if name is None:
+            fallback = f'自定义方案 {len(kill_schemes.scheme_entries(self.visual_config))+1}'
+            name, accepted = QInputDialog.getText(self, '新建自定义方案', '方案名称:', text=fallback)
+            if not accepted:
+                return None
+        self._sync_custom_scheme()
+        scheme_id = kill_schemes.add(self.visual_config, name)
+        self.config_manager.set('visual', self.visual_config)
+        self._refresh_scheme_controls()
+        return scheme_id
+
+    def _rename_scheme(self, name=None):
+        if self.visual_config.get('kill_icon_scheme') == 'builtin':
+            return None
+        scheme_id = kill_schemes.active_scheme_id(self.visual_config)
+        entries = kill_schemes.scheme_entries(self.visual_config)
+        current = next((entry['name'] for entry in entries if entry['id'] == scheme_id), '')
+        if name is None:
+            name, accepted = QInputDialog.getText(self, '重命名自定义方案', '方案名称:', text=current)
+            if not accepted:
+                return None
+        name = kill_schemes.rename(self.visual_config, scheme_id, name)
+        self.config_manager.set('visual', self.visual_config)
+        self._rebuild_scheme_combo()
+        return name
+
+    def _update_scheme_buttons(self):
+        builtin = self.visual_config.get('kill_icon_scheme') == 'builtin'
+        if hasattr(self, 'select_btn'):
+            self.select_btn.setVisible(not builtin)
+            self.preview_btn.setVisible(not builtin)
+            self.builtin_btn.setVisible(builtin)
+        if hasattr(self, 'rename_scheme_btn'):
+            self.rename_scheme_btn.setEnabled(not builtin)
+        if hasattr(self,'global_headshot_row'):
+            self.global_headshot_row.setVisible(not builtin)
+        for row in getattr(self,'_headshot_rows',[]):row.setVisible(not builtin)
+
+    def _preview_reference(self):
+        """Return logical/physical reference geometry for the position preview.
+
+        The toolkit positions icons in Qt logical pixels, so a physical preset
+        is divided by the current display scale before it is letterboxed.
+        """
+        selection = self.preview_resolution.currentData()
+        game = self._game_preview_reference()
+        if isinstance(selection, (tuple, list)) and len(selection) == 2:
+            physical_w, physical_h = int(selection[0]), int(selection[1])
+            ratio = game[2] if game is not None else self._screen_pixel_ratio()
+            return (max(2, round(physical_w/ratio)), max(2, round(physical_h/ratio)), ratio,
+                    physical_w, physical_h, '预设')
+        if game is not None:
+            return game
+        rect = self._screen_geometry()
+        ratio = self._screen_pixel_ratio()
+        return (max(2, rect.width()), max(2, rect.height()), ratio,
+                max(2, round(rect.width()*ratio)), max(2, round(rect.height()*ratio)), '屏幕')
+
+    def _game_preview_reference(self):
+        if callable(self.reference_provider):
+            try:
+                value = self.reference_provider()
+            except Exception:
+                value = None
+            if isinstance(value, (tuple, list)) and len(value) >= 6:
+                try:
+                    ratio = float(value[2])
+                    return (max(2, int(value[0])), max(2, int(value[1])),
+                            ratio if ratio > 0 else 1.0, int(value[3]), int(value[4]), str(value[5]))
+                except (TypeError, ValueError, OverflowError):
+                    return None
+        return None
+
+    def _screen_geometry(self):
+        screen = self.window().screen() if self.window() is not None else None
+        screen = screen or QGuiApplication.primaryScreen()
+        return screen.geometry() if screen is not None else QRect(0, 0, 1920, 1080)
+
+    def _screen_pixel_ratio(self):
+        screen = self.window().screen() if self.window() is not None else None
+        screen = screen or QGuiApplication.primaryScreen()
+        ratio = float(screen.devicePixelRatio()) if screen is not None else 1.0
+        return ratio if ratio > 0 else 1.0
+
+    def _current_icon_pixmap(self):
+        path = self.display_config.get('kill_icon_path', '')
+        if not path:
+            icons = self.display_config.get('kill_icons_1_5', [])
+            path = next((icon.get('path', '') for icon in icons
+                         if isinstance(icon, dict) and icon.get('path')), '')
+        return self._load_preview_pixmap(path)
+
+    def _load_preview_pixmap(self, path):
+        if not isinstance(path, str) or not path.lower().endswith(
+                ('.png', '.jpg', '.jpeg', '.bmp', '.webp', '.gif')):
+            return None
+        try:
+            stamp = os.path.getmtime(path)
+        except OSError:
+            return None
+        key = (os.path.normcase(path), round(stamp, 3))
+        if key in self._preview_pixmaps:
+            pixmap = self._preview_pixmaps[key]
+            return pixmap if not pixmap.isNull() else None
+        pixmap = QPixmap(path)
+        if len(self._preview_pixmaps) >= 12:
+            self._preview_pixmaps.clear()
+        self._preview_pixmaps[key] = pixmap
+        return pixmap if not pixmap.isNull() else None
+
+    @staticmethod
+    def _preview_caption(reference, width, height, offset_x, offset_y):
+        logical_w, logical_h, ratio, physical_w, physical_h, label = reference
+        head = f'{label} {logical_w} × {logical_h} 逻辑像素'
+        extra = []
+        if (physical_w, physical_h) != (logical_w, logical_h):
+            extra.append(f'物理 {physical_w} × {physical_h}')
+        if abs(ratio-1.0) > 1e-3:
+            extra.append(f'缩放 {ratio*100:.0f}%')
+        if extra:
+            head += '（' + ' · '.join(extra) + '）'
+        icon_x, icon_y, _, _ = kill_icon_geometry(logical_w, logical_h, width, height,
+                                                  offset_x, offset_y)
+        return (f'{head}\n图标 {width} × {height}  ·  偏移 ({offset_x:+d}, {offset_y:+d})\n'
+                f'画面坐标 x={icon_x}, y={icon_y}（逻辑像素）')
+
+    def _update_position_preview(self, *_):
+        if not hasattr(self, 'position_preview'):
+            return
+        reference = self._preview_reference()
+        width = self.width_slider.value()
+        height = self.height_slider.value()
+        offset_x, offset_y = self.x_spin.value(), self.y_spin.value()
+        self.position_preview.set_state(
+            (reference[0], reference[1]), (width, height), (offset_x, offset_y),
+            self._current_icon_pixmap(),
+            self._preview_caption(reference, width, height, offset_x, offset_y))
+        self._update_screen_preview()
+
+    def _update_screen_preview(self):
+        if self.screen_preview is None or not self.isVisible():
+            return
+        try:
+            self.screen_preview.show_state(
+                (self.width_slider.value(), self.height_slider.value()),
+                (self.x_spin.value(), self.y_spin.value()),
+                self.position_preview.pixmap)
+            if hasattr(self.screen_preview,'show_media'):
+                from ...logic.kill_feedback import select_kill_icon
+                visual=effective_kill_settings(self.visual_config)
+                count=self.position_preview_count.value()
+                self.screen_preview.show_media(select_kill_icon(visual,count,False),count=count,
+                                               max_ms=gif_max_duration_ms(visual))
+        except RuntimeError:
+            self.screen_preview = None
+
+    def _screen_preview_thumbnail(self,image):
+        if not image.isNull():
+            self.position_preview.pixmap=QPixmap.fromImage(image);self.position_preview.update()
+
+    def _replay_screen_preview(self):
+        if self.screen_preview is not None and hasattr(self.screen_preview,'replay'):self.screen_preview.replay()
+
     def _refresh_scheme_controls(self):
+        self.visual_config = self.config_manager.get('visual', self.visual_config)
+        if self.visual_config.get('kill_icon_scheme') != 'builtin':
+            kill_schemes.sync_active(self.visual_config)
+        else:
+            kill_schemes.ensure_schemes(self.visual_config)
         self.display_config = effective_kill_settings(self.visual_config)
-        with QSignalBlocker(self.scheme_combo), QSignalBlocker(self.adv_switch), \
-                QSignalBlocker(self.width_slider), QSignalBlocker(self.height_slider), \
-                QSignalBlocker(self.x_spin), QSignalBlocker(self.y_spin), QSignalBlocker(self.gif_duration_spin):
-            self.scheme_combo.setCurrentIndex(1 if self.visual_config.get('kill_icon_scheme') == 'builtin' else 0)
+        self._rebuild_scheme_combo()
+        with QSignalBlocker(self.adv_switch), QSignalBlocker(self.width_slider), \
+                QSignalBlocker(self.height_slider), QSignalBlocker(self.x_spin), \
+                QSignalBlocker(self.y_spin), QSignalBlocker(self.gif_duration_spin):
             self.is_advanced = bool(self.display_config.get('kill_icon_is_advanced', False))
             self.adv_switch.setChecked(self.is_advanced)
             self.width_slider.setValue(self.display_config.get('kill_icon_width', 120))
@@ -595,6 +978,8 @@ class KillIconDialog(MessageBoxBase):
         self.height_value_label.setText(f'{self.height_slider.value()} px')
         path = self.display_config.get('kill_icon_path', '')
         self.path_label.setText(self.display_config.get('kill_icon_preset_name') or self._path_caption(path)); self.path_label.setToolTip(path)
+        hs_path=self.display_config.get('kill_icon_headshot_path','')
+        self.global_headshot_label.setText(self._path_caption(hs_path));self.global_headshot_label.setToolTip(hs_path)
         icons = self.display_config.get('kill_icons_1_5', [])
         while len(self.adv_labels) < min(50, max(5, len(icons))):
             self._append_icon_row(len(self.adv_labels))
@@ -602,18 +987,24 @@ class KillIconDialog(MessageBoxBase):
             self._adv_rows[index].setVisible(index < max(5, len(icons)))
             path = icons[index].get('path', '') if index < len(icons) else ''
             label.setText(self._path_caption(path)); label.setToolTip(path)
+            hs_path=icons[index].get('headshot_path','') if index<len(icons) else ''
+            self.headshot_labels[index].setText(self._path_caption(hs_path) if hs_path else '使用全局爆头素材 / 普通素材')
+            self.headshot_labels[index].setToolTip(hs_path)
         self._update_visibility()
         self.add_kill_slot_btn.setEnabled(len(icons) < 50)
         self._resize_preview()
+        self._update_position_preview()
         paths = [icon.get('path', '') for icon in icons] if self.is_advanced else [self.display_config.get('kill_icon_path', '')]
         paths = [path for path in paths if str(path).endswith('.killfx')][:1]
         self.preview_label.prewarm_media(paths, QSize(self.width_slider.value(), self.height_slider.value()))
+        self.config_manager.set('visual', self.visual_config)
 
     def _update_visibility(self):
         if self.is_advanced:
             self.adv_container.show()
         else:
             self.adv_container.hide()
+        self._update_scheme_buttons()
 
     def _open_killconfirm_binding(self):
         dialog = KillConfirmBindingDialog(self.config_manager, self)
@@ -633,29 +1024,39 @@ class KillIconDialog(MessageBoxBase):
         set_kill_option(self.visual_config, 'kill_icon_is_advanced', checked)
         self._set_gif_default_size()
         self._update_visibility()
+        self._sync_custom_scheme()
         self.config_manager.set('visual', self.visual_config)
+        self._update_position_preview()
 
     def _on_width_changed(self, value):
         self.width_value_label.setText(f"{value} px")
         set_kill_option(self.visual_config, 'kill_icon_width', value)
         set_kill_option(self.visual_config, 'kill_icon_size_customized', True)
+        self._sync_custom_scheme()
         self.config_manager.set('visual', self.visual_config)
         self._resize_preview()
+        self._update_position_preview()
 
     def _on_gif_duration_changed(self, value):
         set_kill_option(self.visual_config, 'kill_icon_gif_max_seconds', value)
+        self._sync_custom_scheme()
         self.config_manager.set('visual', self.visual_config)
+        self._update_screen_preview()
 
     def _on_height_changed(self, value):
         self.height_value_label.setText(f"{value} px")
         set_kill_option(self.visual_config, 'kill_icon_height', value)
         set_kill_option(self.visual_config, 'kill_icon_size_customized', True)
+        self._sync_custom_scheme()
         self.config_manager.set('visual', self.visual_config)
         self._resize_preview()
+        self._update_position_preview()
 
     def _on_position_changed(self, axis, value):
         set_kill_option(self.visual_config, 'kill_icon_offset_' + axis, value)
+        self._sync_custom_scheme()
         self.config_manager.set('visual', self.visual_config)
+        self._update_position_preview()
 
     def _browse_basic_image(self):
         path, _ = QFileDialog.getOpenFileName(self, "选择击杀图标", "", "媒体文件 (*.png *.jpg *.jpeg *.bmp *.gif *.mp4 *.webm)")
@@ -666,6 +1067,33 @@ class KillIconDialog(MessageBoxBase):
         path, _ = QFileDialog.getOpenFileName(self, f"选择 {index+1} 杀图标", "", "媒体文件 (*.png *.jpg *.jpeg *.bmp *.gif *.mp4 *.webm)")
         if path:
             self._apply_icon(path, index)
+
+    def _browse_headshot(self,index=None):
+        path,_=QFileDialog.getOpenFileName(self,'选择爆头击杀素材','','媒体文件 (*.png *.jpg *.jpeg *.bmp *.webp *.gif *.mp4 *.webm)')
+        if path:self._apply_headshot(path,index)
+
+    def _apply_headshot(self,path,index=None):
+        if self.visual_config.get('kill_icon_scheme')=='builtin':return
+        if index is None:self.visual_config['kill_icon_headshot_path']=path
+        else:
+            icons=self.visual_config.setdefault('kill_icons_1_5',[])
+            while len(icons)<=index:icons.append({})
+            icons[index]=dict(icons[index]) if isinstance(icons[index],dict) else {}
+            icons[index]['headshot_path']=path
+        self._set_gif_default_size(path)
+        self._sync_custom_scheme()
+        self.config_manager.set('visual',self.visual_config)
+        self._refresh_scheme_controls()
+
+    def _preview_headshot(self,index=None):
+        visual=effective_kill_settings(self.visual_config)
+        slots=visual.get('kill_icons_1_5',[])
+        path=(slots[index].get('headshot_path','') if index is not None and index<len(slots) else '')
+        path=path or visual.get('kill_icon_headshot_path','')
+        if not path:
+            InfoBar.warning('未配置爆头素材','请先添加爆头素材；实际击杀时会自动使用普通素材。',parent=self)
+            return
+        self._preview_icon(index,path_override=path)
 
     def _choose_builtin_icon(self, index=None):
         dialog = BuiltinMediaDialog('icon', self)
@@ -702,17 +1130,25 @@ class KillIconDialog(MessageBoxBase):
             self.width_value_label.setText('320 px')
             self.height_value_label.setText('320 px')
             self._resize_preview()
+            self._update_position_preview()
 
     def _resize_preview(self):
         if hasattr(self, 'preview_label'):
             size = QSize(self.width_slider.value(), self.height_slider.value())
             self.preview_label.setFixedSize(size.scaled(QSize(240, 160), Qt.KeepAspectRatio))
 
-    def _preview_icon(self, index=None):
+    def _scroll_preview_into_view(self):
+        if not isValid(self) or not isValid(self.preview_label):
+            return
+        if hasattr(self, 'contents_scroll') and self.preview_label.isVisible():
+            self.contents_scroll.ensureWidgetVisible(self.preview_label, 0, 0)
+
+    def _preview_icon(self, index=None, *, path_override=None):
         self._clear_preview()
         visual = effective_kill_settings(self.visual_config)
         path = (visual.get('kill_icon_path', '') if index is None
                 else visual['kill_icons_1_5'][index].get('path', ''))
+        if path_override is not None:path=path_override
         self._resize_preview()
         generation = self._preview_generation
         def attempt(number=0):
@@ -726,6 +1162,8 @@ class KillIconDialog(MessageBoxBase):
                 return
             self.preview_label.mediaOpacity = 1.0
             self.preview_label.show()
+            self._scroll_preview_into_view()
+            QTimer.singleShot(30, self._scroll_preview_into_view)
             if self.preview_label.movie() is None:
                 self.preview_timer.start(3000)
         attempt()
@@ -737,7 +1175,16 @@ class KillIconDialog(MessageBoxBase):
         self.preview_label.hide()
         self.preview_label.clear_media()
 
+    def showEvent(self, event):
+        super().showEvent(event)
+        self._update_screen_preview()
+
     def hideEvent(self, event):
+        if self.screen_preview is not None:
+            try:
+                self.screen_preview.hide()
+            except RuntimeError:
+                self.screen_preview = None
         if hasattr(self, 'preview_timer'):
             self._clear_preview()
         super().hideEvent(event)
@@ -807,6 +1254,10 @@ class VisualPage(ScrollArea):
         self.boss_key_card.switch_btn.blockSignals(True)
         self.boss_key_card.switch_btn.setChecked(self.visual_config.get('boss_key_enabled', False))
         self.boss_key_card.switch_btn.blockSignals(False)
+        if hasattr(self,'crosshair_card'):
+            self.crosshair_card.switch_btn.blockSignals(True)
+            self.crosshair_card.switch_btn.setChecked(bool(self.visual_config.get('crosshair_enabled')))
+            self.crosshair_card.switch_btn.blockSignals(False)
 
     def _save_config(self):
         self.config_manager.set('visual', self.visual_config)
@@ -844,7 +1295,7 @@ class VisualPage(ScrollArea):
             text="设置",
             icon=FIF.GAME,
             title="兼容性",
-            content="配置无边框窗口模式与 Vulkan 全屏支持",
+            content="配置无边框窗口模式，查看 Game Bar 击杀图标/MVP 覆盖安装与固定教程",
             parent=self.practical_group)
         self.compatibility_card.clicked.connect(self._open_compatibility_settings)
         self.practical_group.addSettingCard(self.compatibility_card)
@@ -860,6 +1311,13 @@ class VisualPage(ScrollArea):
         self._refresh_flash_status()
 
         self.entertainment_group = SettingCardGroup("娱乐功能", self.view)
+        self.crosshair_card=VisualSettingCard(icon=FIF.PHOTO,title='自定义准心',
+            content='管理准心图片集，保留半透明效果；可实时预览大小与位置（Qt 窗口／全屏窗口化）',
+            parent=self.entertainment_group)
+        self.crosshair_card.switch_btn.setChecked(bool(self.visual_config.get('crosshair_enabled')))
+        self.crosshair_card.switch_btn.checkedChanged.connect(self._on_crosshair_switch_changed)
+        self.crosshair_card.setting_btn.clicked.connect(lambda:self._open_settings('crosshair'))
+        self.entertainment_group.addSettingCard(self.crosshair_card)
 
         # 3. 死亡画面设置
         self.death_card = VisualSettingCard(
@@ -888,12 +1346,46 @@ class VisualPage(ScrollArea):
         self.layout.addWidget(self.entertainment_group)
 
     def _open_settings(self, type):
-        if type == 'kill_icon':
-            dialog = KillIconDialog(self.config_manager, self)
+        if type=='crosshair':
+            from ..crosshair_dialog import CrosshairDialog
+            dialog=CrosshairDialog(self.config_manager,self)
+            try:dialog.exec()
+            finally:
+                dialog.preview.close();dialog.preview.deleteLater();dialog.deleteLater()
+            handler=getattr(self.parent_window,'visual_handler',None)
+            if handler is not None:handler._update_config(force=True)
+        elif type == 'kill_icon':
+            preview = KillIconScreenPreview(self.parent_window)
+            dialog = KillIconDialog(self.config_manager, self,
+                                    reference_provider=self._kill_preview_reference,
+                                    screen_preview=preview)
+            try:
+                dialog.exec()
+            finally:
+                preview.close();preview.deleteLater();dialog.deleteLater()
         else:
             dialog = VisualConfigDialog(self.config_manager, type, self)
-        dialog.exec()
+            dialog.exec()
         self._update_ui_from_config()
+
+    def _kill_preview_reference(self):
+        """Describe the live game client in Qt logical pixels for the preview."""
+        handler = getattr(self.parent_window, 'visual_handler', None)
+        overlay = getattr(handler, 'overlay', None) if handler is not None else None
+        geometry = getattr(handler, '_last_game_geometry', None) if handler is not None else None
+        if overlay is not None and geometry is not None:
+            width, height = overlay.width(), overlay.height()
+            if width >= 2 and height >= 2:
+                ratio = float(overlay.devicePixelRatioF()) or 1.0
+                return (width, height, ratio, int(geometry[2]), int(geometry[3]), '当前游戏')
+        screen = self.window().screen() if self.window() is not None else None
+        screen = screen or QGuiApplication.primaryScreen()
+        if screen is None:
+            return None
+        rect = screen.geometry()
+        ratio = float(screen.devicePixelRatio()) or 1.0
+        return (max(2, rect.width()), max(2, rect.height()), ratio,
+                max(2, round(rect.width()*ratio)), max(2, round(rect.height()*ratio)), '屏幕')
 
     def _open_compatibility_settings(self):
         CompatibilityDialog(self.config_manager, self).exec()
@@ -934,3 +1426,9 @@ class VisualPage(ScrollArea):
         self._save_config()
         if hasattr(self.parent_window, 'update_home_status'):
             self.parent_window.update_home_status()
+
+    def _on_crosshair_switch_changed(self,checked):
+        self.visual_config['crosshair_enabled']=bool(checked)
+        self._save_config()
+        handler=getattr(self.parent_window,'visual_handler',None)
+        if handler is not None:handler._update_config(force=True)

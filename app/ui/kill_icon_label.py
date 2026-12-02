@@ -15,6 +15,7 @@ class KillIconLabel(QLabel):
         self._movie = None
         self._effect = None
         self._effect_frame = 0
+        self._effect_elapsed_offset = 0
         self._effect_clock = QElapsedTimer()
         self._effect_timer = QTimer(self)
         self._effect_timer.setTimerType(Qt.PreciseTimer)
@@ -40,10 +41,7 @@ class KillIconLabel(QLabel):
                 # Prewarm is asynchronous: let the game's ordinary kill effect
                 # remain visible on this event. Never decode a sequence here.
                 return False
-            self._effect_frame = 0
-            self._effect_clock.start()
-            self._effect_timer.start(max(1, self._effect.duration_ms // len(self._effect.frames)))
-            self.update()
+            self.set_prepared_effect(self._effect)
         elif str(path).lower().endswith('.gif'):
             movie = QMovie(str(path), parent=self)
             # Decode on demand: large GIFs must not cache every frame in RAM.
@@ -73,18 +71,41 @@ class KillIconLabel(QLabel):
         """Queue only selected .killfx assets; callable from the GUI thread."""
         effect_cache().prewarm(paths, self.size() if size is None else size)
 
+    def set_prepared_effect(self, effect, elapsed_ms=0):
+        """Display already prepared worker images without decoding on the UI thread."""
+        self.clear_media()
+        self._effect = effect
+        self._effect_elapsed_offset = max(0, int(elapsed_ms))
+        self._effect_clock.start()
+        self._effect_timer.start(16 if effect.frame_durations_ms else
+                                 max(1, effect.duration_ms // len(effect.frames)))
+        self._advance_effect()
+        self.update()
+
+    def _prepared_frame_index(self, elapsed):
+        if self._effect.frame_durations_ms:
+            cumulative = 0
+            for index, delay in enumerate(self._effect.frame_durations_ms):
+                cumulative += delay
+                if elapsed < cumulative:
+                    return index
+            return len(self._effect.frames)-1
+        return min(len(self._effect.frames)-1, elapsed * len(self._effect.frames) // self._effect.duration_ms)
+
     def _advance_effect(self):
         effect = self._effect
         if effect is None:
             return
-        elapsed = self._effect_clock.elapsed()
+        elapsed = self._effect_clock.elapsed() + self._effect_elapsed_offset
         if elapsed >= effect.duration_ms:
             self.hide()
             self.clear_media()
             self.finished.emit()
             return
-        self._effect_frame = min(len(effect.frames) - 1, elapsed * len(effect.frames) // effect.duration_ms)
-        self.update()
+        frame = self._prepared_frame_index(elapsed)
+        if frame != self._effect_frame:
+            self._effect_frame = frame
+            self.update()
 
     def _stop_at_last_frame(self, frame):
         movie = self.sender()
@@ -111,6 +132,7 @@ class KillIconLabel(QLabel):
         self._effect_timer.stop()
         self._effect = None
         self._effect_frame = 0
+        self._effect_elapsed_offset = 0
         self._gif_end_timer.stop()
         self._gif_limit_timer.stop()
         movie, self._movie = self._movie, None

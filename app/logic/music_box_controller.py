@@ -26,7 +26,6 @@ class MusicBoxController(QObject):
     round_time_changed = Signal(object)
     mvp_banner_requested = Signal(dict, int, dict)
     mvp_banner_hidden = Signal()
-    mvp_banner_prepare_requested = Signal(str, dict, dict)
 
     def __init__(self, config_manager, parent=None, player=None):
         super().__init__(parent)
@@ -79,10 +78,6 @@ class MusicBoxController(QObject):
         self.round_time_source = ''
         self._clock_map_live = self._clock_blocked = self._clock_menu = False
         self._closed = False
-        self._mvp_owner = ''
-        self._mvp_player_name = ''
-        self._mvp_prepare_signature = None
-        self.changed.connect(self._prepare_mvp_banner)
         self._team_menu_open = False
         self._team_cue = self._team_return_choice = None
         self._pause_active = self._pause_music_playing = self._pause_was_played = False
@@ -144,31 +139,6 @@ class MusicBoxController(QObject):
         self._queue_save()
         if not settings['enabled']:
             self.mvp_banner_hidden.emit()
-        self._prepare_mvp_banner()
-
-    def _prepare_mvp_banner(self, state=None):
-        if state is not None:
-            owner = str(object_node(state.get('provider')).get('steamid') or '')
-            if owner and owner != self._mvp_owner:
-                self._mvp_owner, self._mvp_player_name = owner, ''
-                self._mvp_prepare_signature = None
-            player = object_node(state.get('player'))
-            if self._mvp_owner and str(player.get('steamid') or '') == self._mvp_owner:
-                name = player.get('name')
-                if isinstance(name, str) and name.strip():
-                    self._mvp_player_name = name.strip()[:48]
-        settings = self.current_mvp_banner()
-        if self._closed or not self.enabled or not settings['enabled'] or not self._mvp_owner:
-            if self._mvp_prepare_signature is not None:
-                self.mvp_banner_prepare_requested.emit('', {}, {})
-            self._mvp_prepare_signature = None
-            return
-        content = self.mvp_banner_content(settings, self._mvp_player_name)
-        signature = (self._mvp_owner, self.engine.map_name, tuple(sorted(content.items())),
-                     tuple(sorted(settings['layout'].items())))
-        if signature != self._mvp_prepare_signature:
-            self._mvp_prepare_signature = signature
-            self.mvp_banner_prepare_requested.emit(self._mvp_owner, content, settings['layout'])
 
     def current_mvp_banner(self):
         local = self.settings['mvp_banner']
@@ -513,7 +483,6 @@ class MusicBoxController(QObject):
                                       or object_node(state.get('bomb')).get('state') == 'exploded')
         map_info = object_node(state.get('map'))
         player = object_node(state.get('player'))
-        self._prepare_mvp_banner(state)
         banner = (self.kit or {}).get('mvp_banner', self.settings['mvp_banner'])
         if self.enabled and banner['enabled']:
             if cue and cue.event == 'mvp':

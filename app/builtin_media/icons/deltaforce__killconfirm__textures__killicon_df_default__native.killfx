@@ -2,8 +2,15 @@
   "version": 1,
   "image_id": "icon:deltaforce__killconfirm__textures__killicon_df_default.png",
   "animation": {
-    "type": "pop",
-    "duration_ms": 650,
-    "fps": 20
-  }
+    "type": "native",
+    "profile": "deltaforce",
+    "duration_ms": 3550,
+    "fps": 60
+  },
+  "provenance": {
+    "project": "eachkinji/KillConfirmGameBar",
+    "commit": "db0b8dbe920b7fe8716655e520629f762e111454",
+    "portion": "source-derived multi-part HUD; GSI headshot counters; estimated presentation rewards"
+  },
+  "hud": true
 }
