@@ -8,7 +8,8 @@ import time
 from PySide6.QtWidgets import QWidget, QLabel
 from PySide6.QtCore import Qt, QUrl, QTimer, Signal, QObject, QPropertyAnimation, QSize, QCoreApplication
 from PySide6.QtGui import QPixmap, QColor, QImage, QPainter
-from PySide6.QtMultimedia import QMediaPlayer, QAudioOutput
+from PySide6.QtMultimedia import QMediaPlayer
+from .audio_output_manager import create_audio_output
 from PySide6.QtMultimediaWidgets import QVideoWidget
 from .audio_session_controller import AudioSessionController
 from .game_window import GameWindowTracker
@@ -118,7 +119,7 @@ class OverlayWindow(QWidget):
         self.kill_video_widget = QVideoWidget(self)
         self.kill_video_widget.hide()
         self.kill_media_player = QMediaPlayer(self)
-        self.kill_audio_output = QAudioOutput(self)
+        self.kill_audio_output = create_audio_output(self)
         # 击杀视频通常不需要声音，避免干扰，设置静音
         self.kill_audio_output.setVolume(0)
         self.kill_media_player.setAudioOutput(self.kill_audio_output)
@@ -128,7 +129,7 @@ class OverlayWindow(QWidget):
         self.video_widget.hide()
 
         self.media_player = QMediaPlayer(self)
-        self.audio_output = QAudioOutput(self)
+        self.audio_output = create_audio_output(self)
         self.media_player.setAudioOutput(self.audio_output)
         self.media_player.setVideoOutput(self.video_widget)
 

@@ -11,6 +11,7 @@ from qfluentwidgets import (setTheme, Theme, InfoBar, FluentWindow, NavigationIt
 from PySide6.QtGui import QColor, QAction, QPixmap, QPainter, QImage
 from PySide6.QtWidgets import QSystemTrayIcon, QMenu, QLabel, QGraphicsBlurEffect
 from app.logic.config_manager import ConfigManager
+from app.logic.audio_output_manager import configure as configure_audio_output
 from app.logic.font_replacer import FontReplacer
 from app.logic.video_replacer import VideoReplacer
 from app.logic.steam_utils import SteamUtils, PathValidator
@@ -24,6 +25,8 @@ from app.logic.killconfirm_bridge import KillConfirmBridge, owns_kills
 from app.logic.builtin_effects import shutdown_effect_cache
 from app.logic.builtin_resource_cache import configure_resources, rebind_resource_paths
 from app.logic.go_pet_manager import GoPetManager
+from app.logic.pet3d_manager import Pet3DManager
+from app.logic.pet3d import models_store as pet3d_models
 from app.logic.launch_manager import LaunchManager
 from app.updates.controller import AutoUpdater
 from app.logic.diagnostic_bundle import sanitize_details
@@ -52,6 +55,8 @@ class CS2Tool(FluentWindow):
         self.is_dark_mode = False
         self._force_quit = False
         self.config_manager = ConfigManager()
+        self.audio_output_manager = configure_audio_output(self.config_manager)
+        pet3d_models.configure_models_root(self.config_manager.work_dir)
         self._configure_builtin_resources()
         self.browser_bridge = BrowserMediaBridge(self.config_manager, self)
         self.config_manager.browser_bridge = self.browser_bridge
@@ -87,6 +92,9 @@ class CS2Tool(FluentWindow):
         record('toolkit_started', version=self.version)
         QApplication.instance().aboutToQuit.connect(self.music_box.cleanup)
         self.go_pet_manager = GoPetManager(self.config_manager)
+        self.pet3d_manager = Pet3DManager(self.config_manager, self)
+        self.pet3d_manager.statusMessage.connect(self._on_pet3d_status)
+        QApplication.instance().aboutToQuit.connect(self.pet3d_manager.shutdown)
         self.steam_path = ""
         self.video_path = ""
         self.font_path = ""
@@ -127,6 +135,7 @@ class CS2Tool(FluentWindow):
         # 延迟执行：让窗口先显示，500ms 后再检测 Steam 和检查更新
         QTimer.singleShot(500, self._deferred_startup_tasks)
         QTimer.singleShot(0, self.builtin_resources.start)
+        QTimer.singleShot(0, self._sync_pet_config)
 
     def _configure_builtin_resources(self):
         self.builtin_resources = configure_resources(self.config_manager.work_dir,self)
@@ -321,6 +330,7 @@ class CS2Tool(FluentWindow):
         from app.ui.pages.setting_page import SettingPage
         from app.ui.pages.visual_page import VisualPage
         from app.ui.pages.go_pet_page import GoPetPage
+        from app.ui.pages.pet_page import PetPage
         from app.ui.pages.music_box_page import MusicBoxPage
 
         self.home_tab = HomePage(self)
@@ -345,6 +355,8 @@ class CS2Tool(FluentWindow):
 
         self.go_pet_tab = GoPetPage(self.config_manager, self)
         self.go_pet_tab.setObjectName("go_pet_tab")
+        self.pet_page = PetPage(self.config_manager, self, self.go_pet_tab, self)
+        self.pet_page.setObjectName("pet_page")
 
         self.music_box_tab = MusicBoxPage(self.music_box, self)
         self.music_box_tab.setObjectName("music_box_tab")
@@ -361,7 +373,7 @@ class CS2Tool(FluentWindow):
         self.addSubInterface(self.home_tab, FIF.HOME, "主页", NavigationItemPosition.TOP)
         self.addSubInterface(self.game_enhancement_tab, FIF.GAME, "游戏增强")
         self.addSubInterface(self.music_box_tab, FIF.MUSIC, "创意音乐盒")
-        self.addSubInterface(self.go_pet_tab, FIF.HEART, "桌宠与互动")
+        self.addSubInterface(self.pet_page, FIF.HEART, "桌宠与互动")
         self.addSubInterface(self.customize_tab, FIF.BRUSH, "个性化")
         self.addSubInterface(self.setting_tab, FIF.SETTING, "设置", NavigationItemPosition.BOTTOM)
         self.addSubInterface(self.about_tab, FIF.INFO, "关于", NavigationItemPosition.BOTTOM)
@@ -743,6 +755,32 @@ class CS2Tool(FluentWindow):
             self.music_box.process_gsi(game_state)
             self.integrated_sound_page.process_game_state(game_state)
             self.go_pet_manager.process_gsi(game_state)
+            self.pet3d_manager.process_gsi(game_state)
+
+    def _on_pet3d_status(self, message, is_error):
+        record('pet3d_status', message=message, is_error=is_error)
+        if is_error:
+            self.show_error('3D 桌宠', message)
+
+    def _sync_pet_config(self):
+        """Synchronize both pet runtimes after a config import or reset."""
+        if self._force_quit:
+            return
+        pet3d_models.configure_models_root(self.config_manager.work_dir)
+        go = dict(self.config_manager.get('go_pet', {}))
+        pet = dict(self.config_manager.get('pet3d', {}))
+        if go.get('enabled') and pet.get('enabled'):
+            if self.config_manager.get('pet_type', 'go') == 'pet3d':
+                go['enabled'] = False
+                self.config_manager.set('go_pet', go)
+            else:
+                pet['enabled'] = False
+                self.config_manager.set('pet3d', pet)
+        self.go_pet_manager._update_config()
+        self.go_pet_tab.reload_from_config()
+        self.pet3d_manager.apply_external_config()
+        if hasattr(self, 'pet_page'):
+            self.pet_page.reload_from_config()
 
 
     def browse_font_file(self):
@@ -1142,6 +1180,7 @@ class CS2Tool(FluentWindow):
 
     def closeEvent(self, event):
         if self._force_quit:
+            self.pet3d_manager.shutdown()
             self.visual_handler.cleanup()
             self.gsi_manager.stop_server()
             super().closeEvent(event)

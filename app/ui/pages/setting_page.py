@@ -1,4 +1,4 @@
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, Slot
 from PySide6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QFileDialog
 from qfluentwidgets import (ScrollArea, ExpandLayout, SettingCardGroup,
                             SettingCard, SwitchButton, ComboBox, FluentIcon as FIF,
@@ -8,6 +8,7 @@ import winreg
 import sys
 import os
 from ...logic.config_manager import VISUAL_SECTIONS, profile_selections
+from ...logic.audio_output_manager import active_manager
 
 IMPORT_OPTION_LABELS = {
     "bg": "自定义软件背景",
@@ -20,6 +21,7 @@ IMPORT_OPTION_LABELS = {
     "visual_death": "死亡效果（含死亡画面与切屏）",
     "gsi": "游戏内实时音效配置",
     "go_pet": "GO桌宠配置与资源",
+    "pet3d": "3D桌宠配置（模型请在桌宠页单独导出配置档）",
 }
 
 class BackgroundSettingDialog(MessageBoxBase):
@@ -301,6 +303,20 @@ class SettingPage(ScrollArea):
         # 2. 系统行为设置组
         self.systemGroup = SettingCardGroup("系统", self.view)
 
+        self.audio_output_manager = active_manager()
+        self.audioOutputCard = MyComboBoxSettingCard(
+            icon=FIF.VOLUME,
+            title="音频输出设备",
+            content="工具箱音乐、音效和视频声音\n断开时暂用系统默认，重连后恢复",
+            parent=self.systemGroup
+        )
+        self.audioOutputCard.contentLabel.setWordWrap(True)
+        self.audioOutputCard.comboBox.setFixedWidth(250)
+        self._refresh_audio_outputs()
+        self.audioOutputCard.comboBox.currentIndexChanged.connect(self._on_audio_output_changed)
+        self.audio_output_manager.devices_changed.connect(self._refresh_audio_outputs)
+        self.systemGroup.addSettingCard(self.audioOutputCard)
+
         # 关闭行为
         close_val = self.config_manager.get("close_behavior", "prompt")
 
@@ -430,6 +446,27 @@ class SettingPage(ScrollArea):
         self.expandLayout.addWidget(self.dangerGroup)
 
         self._load_quick_switch_configs()
+
+    @Slot()
+    def _refresh_audio_outputs(self):
+        combo = self.audioOutputCard.comboBox
+        previous = combo.blockSignals(True)
+        try:
+            combo.clear()
+            selected = 0
+            for index, (key, label) in enumerate(self.audio_output_manager.device_choices()):
+                combo.addItem(label, userData=key)
+                if key == self.audio_output_manager.preferred_device:
+                    selected = index
+            combo.setCurrentIndex(selected)
+            combo.setToolTip(combo.currentText())
+            combo.setText(combo.fontMetrics().elidedText(combo.currentText(), Qt.ElideRight, combo.width() - 45))
+        finally:
+            combo.blockSignals(previous)
+
+    def _on_audio_output_changed(self, index):
+        if index >= 0:
+            self.audio_output_manager.select_device(self.audioOutputCard.comboBox.itemData(index))
 
     def _on_open_data_dir(self):
         from PySide6.QtGui import QDesktopServices
@@ -604,6 +641,7 @@ class SettingPage(ScrollArea):
 
             # 2. 恢复软件配置
             self.config_manager.reset_all()
+            self.parent_window._sync_pet_config()
 
             # 3. 刷新 UI
             self.parent_window.show_success("重置成功", "所有设置已恢复为初始状态。")
@@ -770,6 +808,8 @@ class SettingPage(ScrollArea):
                 self.parent_window.go_pet_tab.reload_from_config()
             if selections.get("go_pet", True) and hasattr(self.parent_window, 'go_pet_manager'):
                 self.parent_window.go_pet_manager._update_config()
+            if selections.get('pet3d', True) or selections.get('go_pet', True):
+                self.parent_window._sync_pet_config()
 
             # 刷新主题 (根据导入的配置)
             if selections.get("theme", True):

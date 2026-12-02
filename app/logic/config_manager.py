@@ -17,6 +17,7 @@ IMPORT_SELECTION_DEFAULTS = {
     "visual_death": True,
     "gsi": True,
     "go_pet": True,
+    "pet3d": True,
 }
 
 VISUAL_SECTIONS = ('visual_flash', 'visual_kill', 'visual_death')
@@ -77,10 +78,31 @@ class ConfigManager:
                 "offset_y": 50,
                 "events": []
             },
+            # 桌宠类型：go = 原版 GO 桌宠，pet3d = 3D 桌宠
+            "pet_type": "go",
+            "pet3d": {
+                "enabled": False,
+                "model": "",
+                "idle_animation": "",
+                "zoom": 1.0,
+                "vertical_offset": 0.0,
+                "fps": 30,
+                "size": 260,
+                "offset_x": 50,
+                "offset_y": 50,
+                "display_mode": "game",
+                "outline_mode": 2,
+                "outline_width": 100.0,
+                "transition_ms": 220,
+                "supersample": 2.0,
+                "bindings": [],
+                "events": []
+            },
             "theme": "Auto",               # Auto, Light, Dark
             "close_behavior": "prompt",    # prompt, tray, exit
             "hide_close_prompt": False,
             "auto_start": False,
+            "audio_output_device": "",       # 本机 Qt 音频设备 ID；空串跟随系统默认
             "launch_use_vulkan": False
         }
 
@@ -324,6 +346,13 @@ class ConfigManager:
     def set(self, key, value):
         self.config[key] = value
         self.save_config()
+        if key == 'audio_output_device':
+            self._notify_audio_output_changed()
+
+    def _notify_audio_output_changed(self):
+        notify = getattr(self, '_audio_output_changed', None)
+        if notify is not None:
+            notify()
 
     def get_presets(self, preset_type):
         # 获取指定类型的预设. 'video', 'sound', 'font'
@@ -376,13 +405,35 @@ class ConfigManager:
                 "offset_y": 50,
                 "events": []
             },
+            # 桌宠类型：go = 原版 GO 桌宠，pet3d = 3D 桌宠
+            "pet_type": "go",
+            "pet3d": {
+                "enabled": False,
+                "model": "",
+                "idle_animation": "",
+                "zoom": 1.0,
+                "vertical_offset": 0.0,
+                "fps": 30,
+                "size": 260,
+                "offset_x": 50,
+                "offset_y": 50,
+                "display_mode": "game",
+                "outline_mode": 2,
+                "outline_width": 100.0,
+                "transition_ms": 220,
+                "supersample": 2.0,
+                "bindings": [],
+                "events": []
+            },
             "theme": "Auto",
             "close_behavior": "prompt",
             "hide_close_prompt": False,
             "auto_start": False,
+            "audio_output_device": "",
             "launch_use_vulkan": False
         }
         self.save_config()
+        self._notify_audio_output_changed()
 
         # 清理缩略图
         if os.path.exists(self.thumbnails_dir):
@@ -449,6 +500,7 @@ class ConfigManager:
             key in imported_config for key in ["gsi_events", "gsi_enabled"]
         )
         sections["go_pet"] = "go_pet" in imported_config
+        sections['pet3d'] = 'pet3d' in imported_config or 'pet_type' in imported_config
         return sections
 
     def export_config(self, export_zip_path, name, description="", selections=None):
@@ -463,7 +515,7 @@ class ConfigManager:
                 file_map = {} # path -> relative_name
 
                 # 剔除纯本地偏好设置（保留 theme，剔除 auto_start 和 close_behavior 等）
-                local_keys = ['auto_start', 'close_behavior', 'hide_close_prompt', 'steam_path', 'gsi_port', 'gsi_sound_presets', 'music_box', 'killconfirm_binding', 'killconfirm_auto_bind', 'current_start_button', 'current_start_button_path']
+                local_keys = ['auto_start', 'audio_output_device', 'close_behavior', 'hide_close_prompt', 'steam_path', 'gsi_port', 'gsi_sound_presets', 'music_box', 'killconfirm_binding', 'killconfirm_auto_bind', 'current_start_button', 'current_start_button_path']
                 for key in local_keys:
                     export_data.pop(key, None)
 
@@ -587,6 +639,22 @@ class ConfigManager:
                     export_data["go_pet"] = go_pet
                 else:
                     export_data.pop("go_pet", None)
+
+                # 6.1 pet3d / 3D 桌宠
+                if selections.get("pet3d"):
+                    included_resources.append("3D桌宠配置（模型通过桌宠页配置档单独导出）")
+                    pet3d = dict(export_data.get("pet3d", {}))
+                    # 位置依赖屏幕分辨率，不随配置包迁移
+                    pet3d.pop("offset_x", None)
+                    pet3d.pop("offset_y", None)
+                    for profile in pet3d.get('profiles', []):
+                        if isinstance(profile, dict):
+                            profile.pop('offset_x', None)
+                            profile.pop('offset_y', None)
+                    export_data["pet3d"] = pet3d
+                else:
+                    export_data.pop("pet3d", None)
+                    export_data.pop("pet_type", None)
 
                 # 7. bg_path
                 if selections.get("bg"):
@@ -736,12 +804,30 @@ class ConfigManager:
             else:
                 imported_config["go_pet"] = dict(go_pet_defaults)
 
+            pet3d_defaults = {
+                'enabled': False, 'model': '', 'idle_animation': '',
+                'zoom': 1.0, 'vertical_offset': 0.0, 'fps': 30, 'size': 260,
+                'offset_x': 50, 'offset_y': 50, 'display_mode': 'game',
+                'outline_mode': 2, 'outline_width': 100.0,
+                'transition_ms': 220, 'supersample': 2.0,
+                'bindings': [], 'events': [],
+            }
+            pet3d = imported_config.get('pet3d')
+            if isinstance(pet3d, dict):
+                pet3d_defaults.update(pet3d)
+                for key in ('bindings', 'events'):
+                    if not isinstance(pet3d_defaults.get(key), list):
+                        pet3d_defaults[key] = []
+            imported_config['pet3d'] = pet3d_defaults
+            if imported_config.get('pet_type') not in ('go', 'pet3d'):
+                imported_config['pet_type'] = 'go'
+
             # 7. bg_path
             if imported_config.get("bg_path"):
                 imported_config["bg_path"] = _resolve_path(imported_config.get("bg_path"))
 
             # 过滤掉不应被覆盖的纯本地设置
-            local_keys_to_protect = ['auto_start', 'close_behavior', 'hide_close_prompt', 'steam_path', 'gsi_port', 'gsi_sound_presets', 'music_box', 'killconfirm_binding', 'killconfirm_auto_bind', 'current_start_button', 'current_start_button_path']
+            local_keys_to_protect = ['auto_start', 'audio_output_device', 'close_behavior', 'hide_close_prompt', 'steam_path', 'gsi_port', 'gsi_sound_presets', 'music_box', 'killconfirm_binding', 'killconfirm_auto_bind', 'current_start_button', 'current_start_button_path']
             for key in local_keys_to_protect:
                 imported_config.pop(key, None)
 
@@ -753,6 +839,7 @@ class ConfigManager:
                 "font": ["font_presets", "current_font", "current_font_path", "font_ui_scale"],
                 "gsi": ["gsi_events", "gsi_enabled"],
                 "go_pet": ["go_pet"],
+                "pet3d": ["pet3d", "pet_type"],
             }
 
             keys_to_apply = []

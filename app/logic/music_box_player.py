@@ -4,7 +4,8 @@ from pathlib import Path
 import numpy as np
 
 from PySide6.QtCore import QObject, QUrl, QTimer, Signal, QPropertyAnimation
-from PySide6.QtMultimedia import QAudioFormat, QAudioOutput, QMediaPlayer
+from PySide6.QtMultimedia import QAudioFormat, QMediaPlayer
+from .audio_output_manager import create_audio_output
 try:
     from PySide6.QtMultimedia import QAudioBufferOutput
 except ImportError:  # Qt before 6.8 still uses the position-based fallback.
@@ -33,7 +34,7 @@ class MusicBoxPlayer(QObject):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.players = [QMediaPlayer(self), QMediaPlayer(self)]
-        self.outputs = [QAudioOutput(self), QAudioOutput(self)]
+        self.outputs = [create_audio_output(self), create_audio_output(self)]
         self.fades = [QPropertyAnimation(output, b'volume', self) for output in self.outputs]
         self.active = -1
         self.clip = None

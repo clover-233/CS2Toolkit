@@ -1,7 +1,8 @@
 from PySide6.QtWidgets import QWidget, QLabel
 from PySide6.QtCore import Qt, QPoint, Signal, QObject, QUrl
 from PySide6.QtGui import QPixmap, QMovie
-from PySide6.QtMultimedia import QAudioOutput, QMediaPlayer
+from PySide6.QtMultimedia import QMediaPlayer
+from app.logic.audio_output_manager import create_audio_output
 from PySide6.QtMultimediaWidgets import QVideoWidget
 from qfluentwidgets import BodyLabel
 import ctypes
@@ -22,7 +23,7 @@ class _BasePetWindow(QWidget):
         self.pet_video_widget = QVideoWidget(self)
         self.pet_video_widget.hide()
         self.pet_media_player = QMediaPlayer(self)
-        self.pet_audio_output = QAudioOutput(self)
+        self.pet_audio_output = create_audio_output(self)
         self.pet_audio_output.setVolume(0)
         self.pet_media_player.setAudioOutput(self.pet_audio_output)
         self.pet_media_player.setVideoOutput(self.pet_video_widget)

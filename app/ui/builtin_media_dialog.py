@@ -1,6 +1,7 @@
 from PySide6.QtCore import Qt, QUrl, QTimer
 from shiboken6 import isValid
-from PySide6.QtMultimedia import QMediaPlayer, QAudioOutput
+from PySide6.QtMultimedia import QMediaPlayer
+from app.logic.audio_output_manager import create_audio_output
 from qfluentwidgets import (BodyLabel, ComboBox, LineEdit, ListWidget, MessageBoxBase,
                            PushButton, SubtitleLabel, SpinBox)
 
@@ -148,7 +149,7 @@ class BuiltinMediaDialog(MessageBoxBase):
         else:
             if self.audio_player is None:
                 self.audio_player = QMediaPlayer(self)
-                self.audio_output = QAudioOutput(self)
+                self.audio_output = create_audio_output(self)
                 self.audio_output.setVolume(.5)
                 self.audio_player.setAudioOutput(self.audio_output)
             self.audio_player.setSource(QUrl.fromLocalFile(str(path)))

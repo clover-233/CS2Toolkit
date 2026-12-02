@@ -1,4 +1,5 @@
-from PySide6.QtMultimedia import QMediaPlayer, QAudioOutput
+from PySide6.QtMultimedia import QMediaPlayer
+from .audio_output_manager import create_audio_output
 from PySide6.QtCore import QUrl, QObject
 import os
 import math
@@ -44,7 +45,7 @@ class SoundPlayer:
 
         # 创建新的播放器实例
         player = QMediaPlayer()
-        audio_output = QAudioOutput()
+        audio_output = create_audio_output()
         player.setAudioOutput(audio_output)
         
         # 设置音量

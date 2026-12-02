@@ -38,7 +38,7 @@ class AnimalsPlaybackTests(unittest.TestCase):
         from app.logic.sound_player import SoundPlayer
         player, output = Mock(), Mock()
         with patch('app.logic.sound_player.QMediaPlayer', return_value=player), \
-                patch('app.logic.sound_player.QAudioOutput', return_value=output), \
+                patch('app.logic.sound_player.create_audio_output', return_value=output), \
                 patch('app.logic.sound_player.os.path.exists', return_value=True):
             sound = SoundPlayer()
             import inspect

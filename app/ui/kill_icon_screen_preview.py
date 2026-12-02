@@ -3,7 +3,8 @@ import os
 from PySide6.QtCore import QRect, Qt, QTimer, QPropertyAnimation, QUrl, Signal
 from PySide6.QtGui import QGuiApplication, QPainter
 from PySide6.QtWidgets import QWidget
-from PySide6.QtMultimedia import QMediaPlayer,QAudioOutput
+from PySide6.QtMultimedia import QMediaPlayer
+from app.logic.audio_output_manager import create_audio_output
 from PySide6.QtMultimediaWidgets import QVideoWidget
 from .kill_icon_label import KillIconLabel
 from app.logic.native_kill_playback import NativePlayback
@@ -46,7 +47,7 @@ class KillIconScreenPreview(QWidget):
         self._preview_active=True;self._game_origin=None;self._gamebar_kill_until=0.
         self.kill_icon_label=KillIconLabel(self);self.kill_icon_label.hide()
         self.kill_video_widget=QVideoWidget(self);self.kill_video_widget.hide()
-        self.kill_media_player=QMediaPlayer(self);self._audio=QAudioOutput(self);self._audio.setVolume(0)
+        self.kill_media_player=QMediaPlayer(self);self._audio=create_audio_output(self);self._audio.setVolume(0)
         self.kill_media_player.setAudioOutput(self._audio);self.kill_media_player.setVideoOutput(self.kill_video_widget)
         self.kill_icon_timer=QTimer(self)
         self.kill_icon_opacity_effect=_PreviewOpacity()
