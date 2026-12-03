@@ -19,7 +19,7 @@ class Pet3DIntegrationTests(unittest.TestCase):
 
     def test_default_off_pet_page_preserves_current_services_and_version(self):
         window=self.window
-        self.assertEqual(window.version,'1.6.7')
+        self.assertEqual(window.version,'1.6.8')
         self.assertTrue(hasattr(window,'pet3d_manager'))
         self.assertTrue(hasattr(window,'pet_page'))
         self.assertTrue(hasattr(window,'go_pet_tab'))
