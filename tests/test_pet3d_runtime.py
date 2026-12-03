@@ -76,6 +76,7 @@ class Window:
     def __init__(self): self.visible = False
     def set_size(self, size): pass
     def set_position(self, *args): pass
+    def set_edit_mode(self, enabled): pass
     def devicePixelRatioF(self): return 1.0
     def hide_pet(self): self.visible = False
     def hide_output_shell(self): self.visible = False

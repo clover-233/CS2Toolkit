@@ -11,6 +11,7 @@ stored profile list in sync and switch between them.
 from __future__ import annotations
 
 import uuid
+from copy import deepcopy
 
 CONFIG_KEY = 'pet3d'
 PROFILES_KEY = 'profiles'
@@ -20,7 +21,7 @@ ACTIVE_KEY = 'active_profile'
 PROFILE_KEYS = (
     'model', 'idle_animation', 'zoom', 'vertical_offset', 'fps', 'size',
     'display_mode', 'outline_mode', 'outline_width', 'transition_ms', 'supersample',
-    'offset_x', 'offset_y', 'bindings', 'events',
+    'offset_x', 'offset_y', 'bindings', 'events', 'model_actions',
 )
 
 
@@ -51,6 +52,7 @@ def default_profile(name: str = '默认配置') -> dict:
         'offset_y': 50,
         'bindings': [],
         'events': [],
+        'model_actions': {},
     }
 
 
@@ -60,6 +62,7 @@ def profiles(config: dict) -> list:
     result = [item for item in _as_list(config.get(PROFILES_KEY)) if isinstance(item, dict)]
     if result:
         for item in result:
+            item.setdefault('model_actions', {})
             item.setdefault('supersample', config.get('supersample', 2.0)
                             if item.get('id') == config.get(ACTIVE_KEY) else 2.0)
         return result
@@ -68,7 +71,7 @@ def profiles(config: dict) -> list:
     profile = default_profile('默认配置')
     for key in PROFILE_KEYS:
         if key in config:
-            profile[key] = config[key]
+            profile[key] = deepcopy(config[key])
     result = [profile]
     config[PROFILES_KEY] = result
     config[ACTIVE_KEY] = profile['id']
@@ -98,7 +101,7 @@ def sync_active(config: dict) -> None:
         return
     for key in PROFILE_KEYS:
         if key in config:
-            current[key] = config[key]
+            current[key] = deepcopy(config[key])
     config[PROFILES_KEY] = items
 
 
@@ -113,12 +116,12 @@ def activate(config: dict, profile_id: str) -> bool:
     if current is not None and current is not target:
         for key in PROFILE_KEYS:
             if key in config:
-                current[key] = config[key]
+                current[key] = deepcopy(config[key])
 
     config[ACTIVE_KEY] = profile_id
     for key in PROFILE_KEYS:
         if key in target:
-            config[key] = target[key]
+            config[key] = deepcopy(target[key])
     config[PROFILES_KEY] = items
     return True
 
@@ -156,5 +159,5 @@ def remove(config: dict, profile_id: str) -> bool:
         config[ACTIVE_KEY] = remaining[0]['id']
         for key in PROFILE_KEYS:
             if key in remaining[0]:
-                config[key] = remaining[0][key]
+                config[key] = deepcopy(remaining[0][key])
     return True

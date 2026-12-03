@@ -43,7 +43,7 @@ from qfluentwidgets import (
     qconfig,
 )
 
-from app.logic.pet3d import glb_meta, models_store
+from app.logic.pet3d import glb_meta, models_store, model_actions
 from app.logic.pet3d.glb_meta import ModelMetaError
 from app.logic.pet3d.keys import display_name, is_valid, qt_key_to_name
 from app.ui.styles import UIStyles
@@ -63,6 +63,7 @@ DEFAULTS = {
     'offset_x': 50,
     'offset_y': 50,
     'display_mode': 'game',
+    'preview_loop': False,
     'bindings': [
         {'key': 'W', 'trigger': 'press', 'animation': '', 'loop': True, 'interruptible': True},
     ],
@@ -75,7 +76,7 @@ DEFAULTS = {
 # 保存时必须沿用磁盘现值，否则旧快照会把它们抹掉。
 OWNED_KEYS = (
     'model', 'idle_animation', 'zoom', 'vertical_offset', 'fps', 'size',
-    'offset_x', 'offset_y', 'display_mode', 'bindings', 'events',
+    'offset_x', 'offset_y', 'display_mode', 'bindings', 'events', 'model_actions', 'preview_loop',
 )
 
 # 新建绑定行的模板：不预填按键，免得和已有绑定抢同一个键
@@ -238,6 +239,8 @@ def _fill_animation_combo(combo: ComboBox, empty_text: str, names, selected: str
         for name in names or ():
             if isinstance(name, str) and name:
                 combo.addItem(name, userData=name)
+        if selected and combo.findData(selected) < 0:
+            combo.addItem('%s（当前模型无此动作）' % selected, userData=selected)
         index = combo.findData(selected) if selected else 0
         combo.setCurrentIndex(index if index >= 0 else 0)
     finally:
@@ -958,6 +961,19 @@ class Pet3DSettingWidget(QWidget):
         self.idle_card.hBoxLayout.addSpacing(16)
         self.action_group.addSettingCard(self.idle_card)
 
+        self.preview_card = SettingCard(FIF.PLAY, '动作预览',
+            '', self.action_group)
+        self.preview_loop_check = CheckBox('循环播放', self.preview_card)
+        self.preview_loop_check.setToolTip('仅循环预览；按键动作仍使用各自的循环设置')
+        self.preview_loop_check.toggled.connect(self._on_preview_loop_changed)
+        self.stop_preview_button = PushButton('停止预览', self.preview_card)
+        self.stop_preview_button.clicked.connect(lambda: self._emit_preview(''))
+        self.preview_card.hBoxLayout.addWidget(self.preview_loop_check)
+        self.preview_card.hBoxLayout.addSpacing(12)
+        self.preview_card.hBoxLayout.addWidget(self.stop_preview_button)
+        self.preview_card.hBoxLayout.addSpacing(16)
+        self.action_group.addSettingCard(self.preview_card)
+
         # 2. 渲染帧率
         self.fps_card = SettingCard(
             FIF.SPEED_HIGH,
@@ -1164,8 +1180,9 @@ class Pet3DSettingWidget(QWidget):
         )
         cfg['fps'] = _as_int(cfg.get('fps'), DEFAULTS['fps'], MIN_FPS, MAX_FPS)
         cfg['size'] = _as_int(cfg.get('size'), DEFAULTS['size'], MIN_SIZE, MAX_SIZE)
-        cfg['offset_x'] = _as_int(cfg.get('offset_x'), DEFAULTS['offset_x'], 0, 100)
-        cfg['offset_y'] = _as_int(cfg.get('offset_y'), DEFAULTS['offset_y'], 0, 100)
+        cfg['offset_x'] = _as_int(cfg.get('offset_x'), DEFAULTS['offset_x'], -65536, 65536)
+        cfg['offset_y'] = _as_int(cfg.get('offset_y'), DEFAULTS['offset_y'], -65536, 65536)
+        cfg['preview_loop'] = _as_bool(cfg.get('preview_loop'), False)
 
         mode = _as_str(cfg.get('display_mode'))
         cfg['display_mode'] = mode if mode in DISPLAY_MODE_CODES else DEFAULTS['display_mode']
@@ -1293,37 +1310,11 @@ class Pet3DSettingWidget(QWidget):
             self.set_status('模型「%s」没有内置动作，只能使用绑定姿态' % model)
 
     def _sanitize_animation_refs(self) -> bool:
-        """旧配置里的动作名在新模型里不存在时清成空串。
-
-        模型缺失或读取失败时故意什么都不清：否则用户临时换出模型文件，
-        原来的动作配置就被抹掉了。返回是否发生了改动。
-        """
+        """保留未匹配的动作；下拉框标记不可用，避免换模型时丢失绑定。"""
         if not self._model_loaded:
             return False
-        valid = set(self._animation_names)
-        changed = False
-
-        idle = _as_str(self._cfg.get('idle_animation'))
-        if idle and idle not in valid:
-            self._cfg['idle_animation'] = ''
-            changed = True
-
-        for binding in _as_list(self._cfg.get('bindings')):
-            if not isinstance(binding, dict):
-                continue
-            animation = _as_str(binding.get('animation'))
-            if animation and animation not in valid:
-                binding['animation'] = ''
-                changed = True
-
-        for event in _as_list(self._cfg.get('events')):
-            if not isinstance(event, dict):
-                continue
-            animation = _as_str(event.get('animation'))
-            if animation and animation not in valid:
-                event['animation'] = ''
-                changed = True
-        return changed
+        model_actions.adapt_actions(self._cfg, self._animation_names)
+        return False
 
     def _fill_idle_combo(self) -> None:
         _fill_animation_combo(
@@ -1362,6 +1353,9 @@ class Pet3DSettingWidget(QWidget):
         self.size_label.setText('%d px' % cfg['size'])
 
         _set_combo_index(self.display_mode_combo, 1 if cfg['display_mode'] == 'capture' else 0)
+        self.preview_loop_check.blockSignals(True)
+        self.preview_loop_check.setChecked(cfg['preview_loop'])
+        self.preview_loop_check.blockSignals(False)
 
     def _sync_gsi_rows(self) -> None:
         events = {}
@@ -1467,6 +1461,11 @@ class Pet3DSettingWidget(QWidget):
     def _on_row_preview(self, animation: str) -> None:
         self._emit_preview(animation)
 
+    def _on_preview_loop_changed(self, checked: bool) -> None:
+        if not self._loading:
+            self._cfg['preview_loop'] = bool(checked)
+            self._save()
+
     # ------------------------------------------------------------------
     # 控件事件
     # ------------------------------------------------------------------
@@ -1530,9 +1529,15 @@ class Pet3DSettingWidget(QWidget):
         name = _combo_value(self.model_combo, '')
         if name == _as_str(self._cfg.get('model')):
             return
+        self._select_model(name)
+
+    def _select_model(self, name):
+        old_model = self._cfg.get('model', '')
         self._cfg['model'] = name
         self._reload_animations()
-        self._sanitize_animation_refs()
+        self._cfg['model'] = old_model
+        model_actions.switch_model(self._cfg, name, self._animation_names)
+        self._refresh_model_combo()
         self._refresh_animation_widgets()
         self._sync_model_buttons()
         self._write_config(emit=False)
@@ -1565,18 +1570,10 @@ class Pet3DSettingWidget(QWidget):
             self._show_error('导入模型失败', str(exc))
             return
 
-        self._cfg['model'] = _as_str(name).strip()
-        self._refresh_model_combo()
-        self._reload_animations()
-        self._sanitize_animation_refs()
-        self._refresh_animation_widgets()
-        self._sync_model_buttons()
-        self._write_config(emit=False)
+        self._select_model(_as_str(name).strip())
 
         self.set_status('已导入模型：%s' % self._cfg['model'])
         InfoBar.success('导入成功', '已导入模型：%s' % self._cfg['model'], parent=self)
-        self.modelChanged.emit(self._cfg['model'])
-        self.configChanged.emit()
 
     def _on_delete_model(self) -> None:
         if self._loading:
@@ -1610,19 +1607,10 @@ class Pet3DSettingWidget(QWidget):
             remaining = [name for name in models_store.list_models() if isinstance(name, str)]
         except Exception:
             remaining = []
-        self._cfg['model'] = remaining[0] if remaining else ''
-
-        self._refresh_model_combo()
-        self._reload_animations()
-        self._sanitize_animation_refs()
-        self._refresh_animation_widgets()
-        self._sync_model_buttons()
-        self._write_config(emit=False)
+        self._select_model(remaining[0] if remaining else '')
 
         self.set_status('已删除模型：%s' % model)
         InfoBar.success('删除成功', '已删除模型：%s' % model, parent=self)
-        self.modelChanged.emit(self._cfg['model'])
-        self.configChanged.emit()
 
     # ------------------------------------------------------------------
     # 主题适配

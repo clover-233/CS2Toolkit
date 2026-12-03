@@ -20,6 +20,7 @@ from PySide6.QtGui import QPixmap
 
 from app.logic.hotkey_manager import HotkeyPoller
 from app.logic.target_media_controller import game_in_foreground
+from app.logic.flash_diagnostics import record
 from app.logic.pet3d import keys as pet_keys
 from app.logic.pet3d import models_store
 from app.logic.pet3d.renderer import Pet3DRenderer, RendererError
@@ -38,6 +39,8 @@ DEFAULT_CONFIG = {
     'offset_x': 50,
     'offset_y': 50,
     'display_mode': 'game',
+    'show_globally': False,
+    'preview_loop': False,
     'outline_mode': 2,     # 0 = 无, 1 = 轮廓模式, 2 = 线条模式
     'outline_width': 100.0,  # 线条粗细百分比 10-300
     'transition_ms': 220,  # 动作切换的交叉淡化时长（毫秒，0 = 立即切换）
@@ -85,6 +88,7 @@ class Pet3DManager(QObject):
         # 仍按住的按键，按按下顺序排列；松开时用它决定回落到哪个动作
         self._held_keys = []
         self._previewing = False
+        self._editing = False
         self._last_tick = 0.0
         self._gsi_state = None
         self._foreground_active = False
@@ -128,7 +132,7 @@ class Pet3DManager(QObject):
         fps = max(15, min(60, int(self._config.get('fps') or 30)))
         self._frame_timer.setInterval(max(16, int(1000 / fps)))
 
-        monitor = self._enabled and self._game_mode() and not self._previewing
+        monitor = self._enabled and self._game_mode() and not self._previewing and not self._editing
         self._foreground_active = self._check_game_foreground() if monitor else True
         if monitor:
             self._foreground_timer.start()
@@ -147,6 +151,12 @@ class Pet3DManager(QObject):
         self._apply_display_mode()
         self._apply_camera()
         self._apply_playback()
+        if self._previewing and self._active_override is not None:
+            action = self._active_override
+            loop = bool(self._config.get('preview_loop'))
+            # Changing this option must not rewind an in-progress preview.
+            self.renderer.set_animation(action[0], loop=loop)
+            self._active_override = (action[0], loop, True, 'preview')
         self._apply_idle_animation()
 
         if not self._frame_timer.isActive():
@@ -175,6 +185,8 @@ class Pet3DManager(QObject):
         if not self._enabled:
             # Explicit shutdown cancels an outstanding settings-page preview.
             self._previewing = False
+            self._editing = False
+            self.overlay.set_edit_mode(False)
         config = dict(self._config)
         config['enabled'] = bool(enabled)
         self._config = config
@@ -187,10 +199,20 @@ class Pet3DManager(QObject):
         self._enabled = bool(self._config.get('enabled'))
         if not self._enabled:
             self._previewing = False
+            self._editing = False
+            self.overlay.set_edit_mode(False)
         self.refresh_config()
 
     def set_edit_mode(self, enabled: bool):
+        enabled = bool(enabled)
+        if self._editing and not enabled:
+            self.save_position()
+        self._editing = enabled
         self.overlay.set_edit_mode(enabled)
+        self.refresh_config()
+        record('pet3d_edit_mode', enabled=enabled, model=self._config.get('model', ''))
+        if self._runtime_allowed() and self.renderer.scene is not None:
+            self._render_once()
 
     def save_position(self):
         config = dict(self._config)
@@ -299,7 +321,8 @@ class Pet3DManager(QObject):
 
     # ------------------------------------------------------------------ display
     def _game_mode(self):
-        return (self._config.get('display_mode') or 'game') != 'capture'
+        return ((self._config.get('display_mode') or 'game') != 'capture'
+                and not self._config.get('show_globally', False))
 
     @staticmethod
     def _check_game_foreground():
@@ -309,12 +332,12 @@ class Pet3DManager(QObject):
             return False
 
     def _runtime_allowed(self):
-        return (self._previewing or (self._enabled and
+        return (self._editing or self._previewing or (self._enabled and
                 (not self._game_mode() or self._foreground_active)))
 
     def _input_allowed(self):
         # Recheck on delivery too: queued input may outlive a focus change.
-        return self._runtime_allowed() and (self._previewing or
+        return not (self._previewing or self._editing) and self._runtime_allowed() and (
                 not self._game_mode() or self._check_game_foreground())
 
     def _on_foreground_check(self):
@@ -324,7 +347,7 @@ class Pet3DManager(QObject):
 
     def _apply_display_mode(self):
         mode = (self._config.get('display_mode') or 'game')
-        if mode == 'capture':
+        if mode == 'capture' and not self._editing:
             self.overlay.hide_pet()
             self.capture_window.show_output_shell()
         else:
@@ -332,7 +355,7 @@ class Pet3DManager(QObject):
 
     def _active_window(self):
         mode = (self._config.get('display_mode') or 'game')
-        return self.capture_window if mode == 'capture' else self.overlay
+        return self.capture_window if mode == 'capture' and not self._editing else self.overlay
 
     def _apply_camera(self):
         try:
@@ -371,7 +394,7 @@ class Pet3DManager(QObject):
                     if key:
                         names.append(key)
         self.hotkeys.set_keys(names)
-        enabled = self._runtime_allowed()
+        enabled = self._runtime_allowed() and not (self._previewing or self._editing)
         self.hotkeys.set_enabled(enabled and bool(names))
 
     # ------------------------------------------------------------------ actions
@@ -558,30 +581,45 @@ class Pet3DManager(QObject):
 
     # ------------------------------------------------------------------ preview
     def preview(self, animation: str):
-        """Play one animation once from the settings page."""
+        """Start a fresh settings preview, even for the currently selected clip."""
         if not self._ensure_model_loaded():
             return
+        loop = bool(self._config.get('preview_loop'))
+        if animation and animation not in self.renderer.animation_names:
+            self.statusMessage.emit('当前模型没有这个动作，请重新选择：%s' % animation, True)
+            return
+        if not self.renderer.set_animation(animation, loop=loop):
+            self.statusMessage.emit('当前模型没有这个动作，请重新选择：%s' % animation, True)
+            return
+        self.renderer.restart_animation(loop=loop)
         self._previewing = True
+        self._held_keys.clear()
+        self._active_key = ''
+        self.hotkeys.set_enabled(False)
         self._foreground_timer.stop()
         self._apply_display_mode()
         self._apply_camera()
+        self._apply_playback()
+        self._last_tick = time.monotonic()
         if animation:
-            self.renderer.set_animation(animation, loop=False)
-            self._active_override = (animation, False, True, 'preview')
+            self._active_override = (animation, loop, True, 'preview')
         else:
-            self.renderer.set_animation('', loop=False)
             self._active_override = None
         self._ensure_rendering_active()
         self._render_once()
+        record('pet3d_preview_started', animation=animation, loop=loop,
+               model=self._config.get('model', ''), size=self._display_size)
 
     def stop_preview(self):
+        if self._previewing:
+            record('pet3d_preview_stopped', reason='user_or_model_change')
         self._previewing = False
         self._active_override = None
         self.refresh_config()
 
     # ------------------------------------------------------------------ GSI
     def process_gsi(self, game_state):
-        if not self._enabled or not self._frame_timer.isActive():
+        if not self._enabled or not self._frame_timer.isActive() or self._previewing or self._editing:
             self._gsi_state = None
             return
 
@@ -649,6 +687,8 @@ class Pet3DManager(QObject):
         return 30
 
     def _trigger_event(self, event_type: str):
+        if self._previewing or self._editing:
+            return
         animation = self._event_animation(event_type)
         if not animation:
             return
@@ -676,6 +716,7 @@ class Pet3DManager(QObject):
         override = self._active_override
         if override is not None and not override[1] and self.renderer.animation_finished:
             if override[3] == 'preview':
+                record('pet3d_preview_stopped', reason='completed', animation=override[0])
                 self._return_to_idle()
                 self._previewing = False
                 self.refresh_config()

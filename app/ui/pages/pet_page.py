@@ -191,6 +191,13 @@ class PetPage(QWidget):
         self.enable_card.switchButton.checkedChanged.connect(self._on_pet3d_enabled)
         group.addSettingCard(self.enable_card)
 
+        self.global_display_card = SwitchSettingCard(
+            icon=FIF.GLOBE, title='全局显示桌宠',
+            content='开启后在桌面、其他应用和游戏内持续显示；关闭后仅在 CS2 前台显示',
+            configItem=None, parent=group)
+        self.global_display_card.switchButton.checkedChanged.connect(self._on_global_display_changed)
+        group.addSettingCard(self.global_display_card)
+
         self.edit_card = SettingCard(
             FIF.EDIT,
             '调节模式',
@@ -323,8 +330,16 @@ class PetPage(QWidget):
             return
         manager.set_edit_mode(bool(enabled))
         if not enabled:
-            # 拖动结束时把最新偏移写回配置，下次启动沿用。
-            manager.save_position()
+            # Manager saves the dragged geometry before restoring normal visibility.
+            self._sync_active_profile()
+            if self.pet3d_widget is not None:
+                self.pet3d_widget.reload_from_config()
+
+    def _on_global_display_changed(self, enabled):
+        config = self._pet3d_config()
+        config['show_globally'] = bool(enabled)
+        self.config_manager.set(PET3D_KEY, config)
+        self._refresh_pet3d_manager()
 
     def _on_outline_mode_changed(self, index: int):
         if not (0 <= index < len(OUTLINE_MODES)):
@@ -408,7 +423,7 @@ class PetPage(QWidget):
     def _on_model_changed(self, _model: str):
         manager = getattr(self.parent_window, 'pet3d_manager', None)
         if manager is not None:
-            manager.refresh_config()
+            manager.stop_preview()
 
     def _on_pet3d_enabled(self, enabled: bool):
         config = self._pet3d_config()
@@ -422,6 +437,10 @@ class PetPage(QWidget):
         manager = getattr(self.parent_window, 'pet3d_manager', None)
         if manager is not None:
             manager.set_enabled(bool(enabled))
+        if not enabled:
+            self.edit_switch.blockSignals(True)
+            self.edit_switch.setChecked(False)
+            self.edit_switch.blockSignals(False)
 
         if enabled and self.pet3d_widget is not None:
             # 管理器会自动补选待机动作并写回配置；让控件重读一次保持一致，
@@ -455,7 +474,8 @@ class PetPage(QWidget):
             return
         config = self._pet3d_config()
         manager = getattr(self.parent_window, 'pet3d_manager', None)
-        if not config.get('enabled') and not getattr(manager, '_previewing', False):
+        if (not config.get('enabled') and not getattr(manager, '_previewing', False)
+                and not getattr(manager, '_editing', False)):
             return
         config['enabled'] = False
         self.config_manager.set(PET3D_KEY, config)
@@ -467,6 +487,9 @@ class PetPage(QWidget):
         manager = getattr(self.parent_window, 'pet3d_manager', None)
         if manager is not None:
             manager.set_enabled(False)
+        self.edit_switch.blockSignals(True)
+        self.edit_switch.setChecked(False)
+        self.edit_switch.blockSignals(False)
 
     # ------------------------------------------------------------------ config
     def _pet3d_config(self) -> dict:
@@ -623,6 +646,9 @@ class PetPage(QWidget):
         self.stack.setCurrentIndex(0 if pet_type == 'go' else 1)
 
         config = self._pet3d_config()
+        self.global_display_card.switchButton.blockSignals(True)
+        self.global_display_card.switchButton.setChecked(bool(config.get('show_globally')))
+        self.global_display_card.switchButton.blockSignals(False)
         switch = getattr(self.enable_card, 'switchButton', None)
         if switch is not None:
             switch.blockSignals(True)

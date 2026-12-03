@@ -21,7 +21,7 @@ MAX_MODEL_BYTES = 256 * 1024 * 1024
 MAX_ARCHIVE_BYTES = 512 * 1024 * 1024
 
 # 屏幕相关的位置不随配置包迁移
-_EXPORT_SKIP = ('offset_x', 'offset_y')
+_EXPORT_SKIP = ('offset_x', 'offset_y', 'model_actions')
 
 
 class ProfileArchiveError(Exception):
@@ -135,8 +135,9 @@ def import_profile(archive_path: str, config: dict) -> dict:
     # 新 id、去重后的名字，避免覆盖已有配置档
     profile['id'] = profiles.new_profile_id()
     profile['name'] = _unique_name(config, str(profile.get('name') or '导入的配置'))
-    for key in _EXPORT_SKIP:
+    for key in ('offset_x', 'offset_y'):
         profile.setdefault(key, profiles.default_profile()[key])
+    profile.pop('model_actions', None)
 
     items = profiles.profiles(config)
     items.append(profile)

@@ -105,9 +105,7 @@ class Pet3DOverlay(_BaseFrameWindow):
             self.setWindowFlags(Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint
                                 | Qt.Tool | Qt.WindowTransparentForInput)
             self.setStyleSheet('background-color: transparent; border: none;')
-            if not self._has_frame:
-                self.hide()
-        self.show()
+        self.setVisible(self._edit_mode or self._has_frame)
         self.ensure_on_top()
 
     def _after_frame_updated(self):
@@ -129,8 +127,8 @@ class Pet3DOverlay(_BaseFrameWindow):
         if screen is None:
             self.resize(self.pet_size, self.pet_size)
         else:
-            x = screen.width() - self.pet_size - int(self.offset_x)
-            y = screen.height() - self.pet_size - int(self.offset_y)
+            x = screen.x() + screen.width() - self.pet_size - int(self.offset_x)
+            y = screen.y() + screen.height() - self.pet_size - int(self.offset_y)
             self.setGeometry(x, y, self.pet_size, self.pet_size)
         self._set_media_geometry()
 
@@ -148,8 +146,8 @@ class Pet3DOverlay(_BaseFrameWindow):
             self.move(new_pos)
             screen = self.screen().geometry() if self.screen() else None
             if screen is not None:
-                self.offset_x = screen.width() - new_pos.x() - self.pet_size
-                self.offset_y = screen.height() - new_pos.y() - self.pet_size
+                self.offset_x = screen.x() + screen.width() - new_pos.x() - self.pet_size
+                self.offset_y = screen.y() + screen.height() - new_pos.y() - self.pet_size
             event.accept()
             return
         super().mouseMoveEvent(event)

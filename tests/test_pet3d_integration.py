@@ -39,6 +39,18 @@ class Pet3DIntegrationTests(unittest.TestCase):
             window.handle_gsi_data_on_ui_thread(payload)
         process.assert_called_once_with(payload)
 
+    def test_global_display_and_loop_controls_reach_live_manager_without_enabling_pet(self):
+        window=self.window
+        page=window.pet_page
+        page.global_display_card.switchButton.setChecked(True)
+        self.assertTrue(window.config_manager.get('pet3d')['show_globally'])
+        self.assertTrue(window.pet3d_manager._config['show_globally'])
+        self.assertFalse(window.pet3d_manager._frame_timer.isActive())
+        page.pet3d_widget.preview_loop_check.setChecked(True)
+        self.assertTrue(window.pet3d_manager._config['preview_loop'])
+        page.reload_from_config()
+        self.assertTrue(page.global_display_card.switchButton.isChecked())
+
     def test_explicit_reset_synchronizes_disabled_runtime(self):
         window=self.window
         self.assertTrue(hasattr(window,'pet3d_manager'))
