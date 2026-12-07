@@ -49,7 +49,7 @@ class CS2Tool(FluentWindow):
     def __init__(self):
         super().__init__()
         install_numeric_wheel_guard()
-        self.version = "1.6.8"
+        self.version = "1.6.9"
         self._last_received_flash = None
         self.repo_url = "https://github.com/clover-233/CS2Toolkit"
         self.is_dark_mode = False
