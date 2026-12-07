@@ -502,6 +502,14 @@ class MusicBoxPage(ScrollArea):
         hint = CaptionLabel('回合开始时同步一次实际时间，随后本地倒计时；游戏数据缺失时读取顶部计时器，同步后停止识别。安包后使用 C4 计时。', timing)
         hint.setWordWrap(True)
         timing_layout.addWidget(hint)
+        row = QHBoxLayout()
+        row.addWidget(CaptionLabel('启动音效后再播放菜单音乐（0 为不等待）', timing), 1)
+        self.startup_wait = SpinBox(timing)
+        self.startup_wait.setRange(0, 120)
+        self.startup_wait.setSuffix(' 秒')
+        self.startup_wait.setToolTip('已配置启动音效时，从本次游戏首次菜单数据起等待；不会自动读取音效时长。')
+        row.addWidget(self.startup_wait)
+        timing_layout.addLayout(row)
         self.layout.addWidget(timing)
 
         visual = SimpleCardWidget(self)
@@ -556,6 +564,7 @@ class MusicBoxPage(ScrollArea):
         self.bomb_seconds.valueChanged.connect(self._timing_changed)
         controller.round_time_changed.connect(self._show_round_time)
         self.warning_lead.valueChanged.connect(controller.set_warning_lead)
+        self.startup_wait.valueChanged.connect(controller.set_startup_wait)
         self.visual_reset.clicked.connect(controller.reset_visual_template)
         controller.visual_status_changed.connect(self.visual_status.setText)
         self.stop_button.clicked.connect(controller.stop)
@@ -581,7 +590,7 @@ class MusicBoxPage(ScrollArea):
         self.volume.blockSignals(False)
         self.volume_value.setText(f'{self.volume.value()}%')
         self._show_round_time(self.controller.round_seconds_remaining)
-        for widget, key in ((self.estimate, 'estimate_timers'), (self.bomb_seconds, 'bomb_seconds'), (self.warning_lead, 'c4_warning_lead_ms')):
+        for widget, key in ((self.estimate, 'estimate_timers'), (self.bomb_seconds, 'bomb_seconds'), (self.warning_lead, 'c4_warning_lead_ms'), (self.startup_wait, 'startup_wait_seconds')):
             widget.blockSignals(True)
             if widget is self.estimate:
                 widget.setChecked(bool(self.controller.settings[key]))

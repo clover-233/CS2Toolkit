@@ -11,10 +11,11 @@ from .music_box_player import MusicBoxPlayer
 from .music_bomb_visual import BombVisualMonitor
 from .music_round_clock import RoundClockMonitor
 from .mvp_banner_settings import MVP_AWARD, mvp_banner_settings
+from .startup_sound import startup_game_session
 
 DEFAULT_SETTINGS = {'enabled': False, 'volume': 50, 'selected_kit': '',
                     'estimate_timers': True, 'bomb_seconds': 40, 'c4_warning_lead_ms': 500,
-                    'gsi_plant_delay_ms': 0, 'mvp_banner': None}
+                    'gsi_plant_delay_ms': 0, 'mvp_banner': None, 'startup_wait_seconds': 5}
 
 
 class MusicBoxController(QObject):
@@ -37,7 +38,8 @@ class MusicBoxController(QObject):
             self.settings.update({key: saved[key] for key in DEFAULT_SETTINGS if key in saved})
         self.settings['mvp_banner'] = mvp_banner_settings(self.settings['mvp_banner'])
         for key, low, high in (('volume', 0, 100), ('bomb_seconds', 11, 180),
-                               ('c4_warning_lead_ms', 0, 2000), ('gsi_plant_delay_ms', 0, 3000)):
+                               ('c4_warning_lead_ms', 0, 2000), ('gsi_plant_delay_ms', 0, 3000),
+                               ('startup_wait_seconds', 0, 120)):
             try:
                 self.settings[key] = max(low, min(high, int(self.settings[key])))
             except (TypeError, ValueError, OverflowError):
@@ -74,6 +76,9 @@ class MusicBoxController(QObject):
         self.previewing = False
         self.status = '未启用，准备好音乐切片后即可配置'
         self._last_gsi = None
+        self._startup_session = None
+        self._startup_begin = None
+        self._startup_pending = None
         self.round_seconds_remaining = None
         self.round_time_source = ''
         self._clock_map_live = self._clock_blocked = self._clock_menu = False
@@ -207,6 +212,26 @@ class MusicBoxController(QObject):
             self._resume_music()
         self._sync_visual_monitor()
         self.changed.emit()
+
+    def set_startup_wait(self, seconds):
+        self.settings['startup_wait_seconds'] = max(0, min(120, int(seconds)))
+        self._queue_save()
+        self.changed.emit()
+
+    def _observe_startup(self):
+        session = startup_game_session() or 'unavailable'
+        if session == self._startup_session:
+            return
+        self._startup_session = session
+        self._startup_pending = None
+        cue = self.engine.current_cue
+        self._startup_begin = (time.monotonic() if cue and cue.event == 'main_menu'
+                               and self.config.get('current_sound', '') else None)
+
+    def _startup_remaining(self):
+        if self._startup_begin is None or not self.config.get('current_sound', ''):
+            return 0
+        return max(0, self._startup_begin + self.settings['startup_wait_seconds'] - time.monotonic())
 
     def _sync_visual_monitor(self):
         if self.enabled and not self._closed:
@@ -475,6 +500,8 @@ class MusicBoxController(QObject):
         previous_phase = self.engine.phase
         previous_map = self.engine.map_name
         cue = self.engine.process(state)
+        if first:
+            self._observe_startup()
         self._sync_t_bomb_override_round()
         if self._t_bomb_override_round is not None:
             # The round summary can confirm the explosion before a detailed
@@ -634,6 +661,14 @@ class MusicBoxController(QObject):
             self._t_bomb_exploded = True
 
     def _play_cue(self, cue, resume=False, repeat=False, round_result=None):
+        if cue.event == 'main_menu' and self._startup_remaining() > 0:
+            if self._startup_pending is None:
+                self.diagnostic.emit('music_startup_wait', {'seconds': round(self._startup_remaining(), 2)})
+            self._startup_pending = cue
+            self._status('等待启动音效 · 菜单音乐将在 %d 秒后开始' % math.ceil(self._startup_remaining()))
+            return
+        self._startup_pending = None
+        self._startup_begin = None
         if cue.event == 'timeout':
             self._clear_playback_protection()
         elif self._pause_owns_music() and not self._team_menu_open:
@@ -849,6 +884,8 @@ class MusicBoxController(QObject):
                 self._status('试听已结束')
 
     def stop(self):
+        self._startup_pending = None
+        self._startup_begin = None
         self._cancel_pause_fade()
         self._clear_playback_protection()
         self._audio_request = None
@@ -869,6 +906,7 @@ class MusicBoxController(QObject):
             self.mvp_banner_hidden.emit()
             self._clear_pause_state()
             self._last_gsi = None
+            self._startup_pending = None
             self._update_visual_context()
             self._update_clock_context()
             if not self.previewing:
@@ -877,6 +915,13 @@ class MusicBoxController(QObject):
                 self._status('游戏数据已断开，等待重新连接')
             return
         if self.enabled and not self.previewing:
+            if self._startup_pending is not None and self._startup_remaining() <= 0:
+                pending = self._startup_pending
+                self._startup_pending = None
+                current = self._display_cue()
+                if current and current.event == 'main_menu':
+                    self.diagnostic.emit('music_startup_wait_finished', {})
+                    self._play_cue(pending)
             cue = self.engine.tick()
             if cue and not self._team_menu_open:
                 self._play_cue(cue)
