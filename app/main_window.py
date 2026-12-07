@@ -987,7 +987,7 @@ class CS2Tool(FluentWindow):
                 self.config_manager.set("current_sound", result['sound_name'])
                 self.config_manager.set("current_sound_path", self.sound_path)
                 self.update_home_status()
-                self.show_success("替换成功", f"启动音效已成功替换为 {result['sound_name']}。")
+                self.show_success("启动音效已写入", f"已写入 {result['sound_name']}。请完全退出并重新启动 CS2 测试；写入成功不代表已确认游戏播放。", duration=8000)
             else:
                 self.show_error("替换失败", result['error'])
         except Exception as e:

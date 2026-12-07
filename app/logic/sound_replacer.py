@@ -21,6 +21,11 @@ class SoundReplacer:
         
         try:
             file_name_with_ext = os.path.basename(sound_file_path)
+            if (not file_name_with_ext or any(ord(char) < 32 or char == '"'
+                                              for char in file_name_with_ext)):
+                return {"success": False, "error": "音效文件名包含无效字符，请重命名后再试。"}
+            if not os.path.isfile(sound_file_path):
+                return {"success": False, "error": "音效文件不存在或不是普通文件。"}
             file_name_no_ext = os.path.splitext(file_name_with_ext)[0]
 
             originals = ResourceOriginals(self.steam_path, 'sound')
@@ -42,7 +47,7 @@ class SoundReplacer:
                 os.makedirs(cfg_dir, exist_ok=True)
                 op_cfg_path = os.path.join(cfg_dir, "op.cfg")
                 # Source 2 (CS2) 需要带 sounds 前缀，且通常建议带上 .vsnd_c 后缀
-                cfg_content = f"sleep 3\nstopsound\nplay sounds/customsounds/{file_name_with_ext}"
+                cfg_content = f'sleep 3\nstopsound\nplay "sounds/customsounds/{file_name_with_ext}"\n'
                 with open(op_cfg_path, "w", encoding='utf-8') as f:
                     f.write(cfg_content)
                 self._log(f"已创建并写入 op.cfg 文件：{op_cfg_path}")
