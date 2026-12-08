@@ -499,7 +499,7 @@ class MusicBoxPage(ScrollArea):
         self.warning_lead.setSuffix(' 毫秒')
         row.addWidget(self.warning_lead)
         timing_layout.addLayout(row)
-        hint = CaptionLabel('回合开始时同步一次实际时间，随后本地倒计时；游戏数据缺失时读取顶部计时器，同步后停止识别。安包后使用 C4 计时。', timing)
+        hint = CaptionLabel('回合开始时同步实际时间，随后本地倒计时；画面校时在临近十秒时短暂复核，确认前不播放十秒音乐。GSI 提供的时间优先，安包后使用 C4 计时。', timing)
         hint.setWordWrap(True)
         timing_layout.addWidget(hint)
         row = QHBoxLayout()

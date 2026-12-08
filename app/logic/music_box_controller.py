@@ -82,6 +82,7 @@ class MusicBoxController(QObject):
         self.round_seconds_remaining = None
         self.round_time_source = ''
         self._clock_map_live = self._clock_blocked = self._clock_menu = False
+        self._clock_recheck_deadline = None
         self._closed = False
         self._team_menu_open = False
         self._team_cue = self._team_return_choice = None
@@ -109,6 +110,8 @@ class MusicBoxController(QObject):
         if hasattr(self.clock_monitor, 'game_visibility_changed'):
             self.clock_monitor.game_visibility_changed.connect(self._on_game_visibility)
         self.clock_monitor.status_changed.connect(lambda text: self.diagnostic.emit('music_round_clock_status', {'status': text}))
+        if hasattr(self.clock_monitor, 'clock_diagnostic'):
+            self.clock_monitor.clock_diagnostic.connect(lambda details: self.diagnostic.emit('music_round_clock_read', details))
         self.save_timer = QTimer(self)
         self.save_timer.setSingleShot(True)
         self.save_timer.timeout.connect(self._save)
@@ -248,7 +251,14 @@ class MusicBoxController(QObject):
         eligible = (self.enabled and not self._closed and self._clock_map_live and not self._clock_blocked
                   and not self._clock_menu and not self._team_menu_open and self.engine.phase == 'live'
                   and not self.engine.round_paused and not self._pause_active and self.engine.bomb_state not in ('planted', 'defusing'))
-        self.clock_monitor.set_context(key, eligible and self.engine.round_deadline is None, received,
+        recheck = eligible and self.engine.needs_round_clock_recheck
+        if recheck and self._clock_recheck_deadline != self.engine.round_deadline:
+            self._clock_recheck_deadline = self.engine.round_deadline
+            self.diagnostic.emit('music_round_clock_recheck_requested', {
+                'remaining_seconds': round(self.engine.round_deadline-time.monotonic(), 1)})
+        elif not recheck:
+            self._clock_recheck_deadline = None
+        self.clock_monitor.set_context(key, eligible and (self.engine.round_deadline is None or recheck), received,
             watch=self._pause_active or eligible and self.engine.round_clock_source == 'hud')
         if hasattr(self.clock_monitor, 'set_pause_context'):
             clips = self.kit['tracks'].get('timeout', []) if self.kit else []
@@ -302,11 +312,17 @@ class MusicBoxController(QObject):
                 or self._team_menu_open or self._clock_menu or self._clock_blocked):
             return
         before = self.engine.round_deadline
+        was_recheck = self.engine.needs_round_clock_recheck
         cue = self.engine.confirm_round_clock(seconds, observed_at)
         if before is None and self.engine.round_deadline is not None:
             self.diagnostic.emit('music_round_clock_synced', {'seconds': seconds, 'source': 'hud',
                 'capture_to_ui_ms': round((time.monotonic() - observed_at) * 1000, 1)})
-        self._update_clock_context()  # The accepted anchor stops further OCR for this round.
+        elif before is not None and (self.engine.round_deadline != before
+                                    or was_recheck and self.engine._hud_warning_is_fresh(time.monotonic())):
+            self.diagnostic.emit('music_round_clock_corrected', {'previous_seconds': round(before-observed_at, 1),
+                'seconds': seconds, 'warning_verified': self.engine._hud_warning_is_fresh(time.monotonic()),
+                'capture_to_ui_ms': round((time.monotonic()-observed_at)*1000, 1)})
+        self._update_clock_context()  # Stop the burst after an accepted anchor or near-end recheck.
         self._update_round_time()
         self._update_tick_rate()
         if cue and not self.previewing and not self._team_menu_open:
@@ -894,6 +910,8 @@ class MusicBoxController(QObject):
         self._status('已停止，新的游戏事件或试听可再次开始播放')
 
     def _tick(self):
+        if self.engine.needs_round_clock_recheck:
+            self._update_clock_context()
         self._update_round_time()
         self._update_tick_rate()
         if self._last_gsi is not None and time.monotonic() - self._last_gsi > 5:

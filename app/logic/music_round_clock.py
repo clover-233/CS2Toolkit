@@ -316,6 +316,7 @@ class PauseBannerReader(WindowsClockReader):
 
 
 class RoundClockMonitor(QObject):
+    clock_diagnostic = Signal(dict)
     sampled = Signal(object, int, float)
     status_changed = Signal(str)
     resync_requested = Signal(object)
@@ -588,6 +589,11 @@ class RoundClockMonitor(QObject):
                                 else:
                                     if tracker.user32.GetForegroundWindow() == hwnd:
                                         value = readings.observe(text, observed_at)
+                                        self.clock_diagnostic.emit({'attempt': attempts,
+                                            'text': re.sub(r'[^0-9:：\s]', '?', text)[:24],
+                                            'parsed_seconds': parse_clock(text), 'accepted_seconds': value,
+                                            'window_size': list(geometry[2:]),
+                                            'capture_to_read_ms': round((time.monotonic()-observed_at)*1000, 1)})
                                         if value is not None:
                                             self.sampled.emit(key, value, readings.anchor_at)
                                             self._status('正在读取顶部计时器')

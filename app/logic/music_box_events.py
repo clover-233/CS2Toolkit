@@ -115,6 +115,7 @@ class MusicEventEngine:
         self._bomb_pause_seconds = 0
         self.round_deadline = self.bomb_deadline = None
         self.round_clock_source = ''
+        self._hud_warning_deadline = self._hud_warning_observed_at = None
         self.ten_played = set()
         self.current_cue = None
         self.last_update = None
@@ -507,16 +508,34 @@ class MusicEventEngine:
         self.pause_source = self.pause_field = self.pause_round_phase = ''
         self.paused_at = None
 
+    def _hud_warning_is_fresh(self, now):
+        return (self._hud_warning_deadline == self.round_deadline
+                and self._hud_warning_observed_at is not None
+                and 0 <= now - self._hud_warning_observed_at <= 8)
+
+    @property
+    def needs_round_clock_recheck(self):
+        return (self.round_clock_source == 'hud' and self.round_deadline is not None
+                and 'round_ten_seconds' not in self.ten_played
+                and self.round_deadline - self.clock() <= 15
+                and not self._hud_warning_is_fresh(self.clock()))
+
     def confirm_round_clock(self, seconds, observed_at):
         now = self.clock()
         seconds, observed_at = number(seconds), number(observed_at)
+        recheck = self.needs_round_clock_recheck
         if (seconds is None or observed_at is None or not 0 < seconds < 3600
                 or not 0 <= now - observed_at <= 2 or self.phase != 'live' or self.round_paused
                 or self.last_update is None or now - self.last_update > 3
-                or self.round_deadline is not None or self.bomb_state in ('planted', 'defusing')):
+                or (self.round_deadline is not None and not recheck)
+                or self.bomb_state in ('planted', 'defusing')):
             return None
         self.round_deadline = observed_at + seconds
         self.round_clock_source = 'hud'
+        # Two descending OCR readings can agree on the wrong minute digit.
+        # Require a fresh near-end burst instead of trusting an old HUD anchor.
+        self._hud_warning_deadline = self.round_deadline if recheck and seconds <= 15 else None
+        self._hud_warning_observed_at = observed_at if self._hud_warning_deadline is not None else None
         event = self._warning(now)
         return self._emit(event, now) if event else None
 
@@ -558,6 +577,8 @@ class MusicEventEngine:
 
     def _warning(self, now):
         planted = self.bomb_state in ('planted', 'defusing')
+        if not planted and self.round_clock_source == 'hud' and not self._hud_warning_is_fresh(now):
+            return None
         event = 'bomb_ten_seconds' if planted else 'round_ten_seconds'
         deadline = self.bomb_deadline if planted else self.round_deadline
         threshold = 10 + (self.warning_lead_ms / 1000 if planted else 0)
