@@ -12,6 +12,7 @@ def mvp_banner_settings(value):
     font_family = value.get('font_family')
     return {
         'enabled': value.get('enabled') is True,
+        'count_enabled': value.get('count_enabled') is True,
         'avatar': value['avatar'] if isinstance(value.get('avatar'), str) else '',
         'music_cover': value['music_cover'] if isinstance(value.get('music_cover'), str) else '',
         'name': value['name'].strip()[:48] if isinstance(value.get('name'), str) else '',

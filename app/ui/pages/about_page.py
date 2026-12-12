@@ -79,6 +79,10 @@ class AboutPage(QWidget):
 
         self.check_update_btn = PushButton("检查更新")
         layout.addWidget(self.check_update_btn, 0, Qt.AlignTop)
+        from app.ui.update_progress import UpdateProgressView
+        self.update_progress=UpdateProgressView(self)
+        self.update_progress.hide()
+        layout.addWidget(self.update_progress,0,Qt.AlignTop)
 
         self.offline_game_btn = None
         if self.parent.config_manager.get('offline_game_debug', False) is True:

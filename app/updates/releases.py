@@ -288,6 +288,7 @@ class ReleaseClient:
                 self._debug('source_error', **detail)
 
     def download(self, release, destination, cancel, on_progress=None):
+        on_progress = on_progress or getattr(self, 'progress_callback', None)
         self._source, self.stage = release.source, 'download'
         if cancel.is_set():
             raise UpdateCancelled('预下载已取消')

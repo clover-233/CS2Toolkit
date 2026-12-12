@@ -112,6 +112,7 @@ class CS2Tool(FluentWindow):
 
         self.auto_updater = AutoUpdater(self.version, self.config_manager.work_dir, self)
         self.auto_updater.status.connect(self._update_status)
+        self.auto_updater.progress.connect(self._update_progress)
         self.auto_updater.diagnostic.connect(self._update_diagnostic)
         QApplication.instance().aboutToQuit.connect(self.auto_updater.shutdown)
         self._update_manual = False
@@ -1134,8 +1135,21 @@ class CS2Tool(FluentWindow):
     def _update_diagnostic(self, event, details):
         record('auto_update_' + event, **sanitize_details(details))
 
+    def _update_progress(self,details):
+        self.about_tab.update_progress.apply(details)
+        view=getattr(self,'_update_download_progress',None)
+        if view is not None:
+            from shiboken6 import isValid
+            if isValid(view) and view.isVisible():
+                view.apply(details)
+
     def _update_status(self, state, details):
         record('auto_update_' + state, **sanitize_details(details))
+        if state in ('downloading','fallback','ready','failed','install_failed'):
+            self.about_tab.update_progress.apply(dict(details,stage='failed' if state=='install_failed' else
+                'download' if state=='downloading' else state))
+        elif state in ('current','no_release','source_mode','local_test'):
+            self.about_tab.update_progress.hide()
         if state in ('ready', 'failed', 'install_failed', 'current', 'no_release', 'source_mode', 'local_test'):
             bar = getattr(self, '_update_download_bar', None)
             self._update_download_bar = None
@@ -1152,7 +1166,11 @@ class CS2Tool(FluentWindow):
             self.diagnostic_actions.reset_notification_action()
             self._update_download_bar = InfoBar.info('发现可用更新',
                 f'正在自动下载 {version}，完成校验后会在此提示。你可以继续使用工具箱。',
-                parent=self, duration=-1)
+                parent=self, duration=-1, orient=Qt.Vertical)
+            from app.ui.update_progress import UpdateProgressView
+            self._update_download_progress=UpdateProgressView(self._update_download_bar)
+            self._update_download_bar.addWidget(self._update_download_progress)
+            self._update_download_progress.apply(dict(details,stage='download'))
             self.tray_icon.showMessage("CS2 工具箱自动更新",
                 f"正在后台自动预下载 {version}，下载完成后将在完全退出工具时安装。",
                 QSystemTrayIcon.MessageIcon.Information, 8000)

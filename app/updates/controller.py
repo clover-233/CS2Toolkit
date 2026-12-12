@@ -8,6 +8,7 @@ from pathlib import Path
 import shutil
 import sys
 import threading
+import time
 import uuid
 
 from PySide6.QtCore import QObject, Signal
@@ -71,6 +72,7 @@ def _read_json(path):
 class AutoUpdater(QObject):
     status = Signal(str, dict)
     diagnostic = Signal(str, dict)
+    progress = Signal(dict)
 
     def __init__(self, version, data_dir, parent=None, *, context=None, cache_root=None,
                  client_factory=ReleaseClient):
@@ -255,6 +257,16 @@ class AutoUpdater(QObject):
                 if self._resume_ready(release):
                     return
                 self._publish('downloading', version=release.version, source=release.source)
+                last_progress = [-1.]
+                def report_progress(received,total):
+                    now=time.monotonic()
+                    if (not self._closed and not self._cancel.is_set()
+                            and (last_progress[0]<0 or now-last_progress[0]>=.25 or total and received==total)):
+                        last_progress[0]=now
+                        self.progress.emit(dict(stage='download',version=release.version,source=release.source,
+                            received_bytes=received,total_bytes=total or 0))
+                client.progress_callback=report_progress
+                report_progress(0,0)
                 folder = self.cache/('download-'+uuid.uuid4().hex)
                 folder.mkdir()
                 stage = 'download'
@@ -264,6 +276,8 @@ class AutoUpdater(QObject):
                     if self._cancel.is_set():
                         raise UpdateCancelled('软件已退出')
                     stage = 'verify_archive'
+                    if not self._closed:
+                        self.progress.emit(dict(stage='verify',version=release.version,source=release.source))
                     root, manifest = extract_verified_archive(archive, folder/'stage', release.version, release.sha256)
                     archive.unlink()
                     if release.build_id and release.build_id != manifest['build_id']:

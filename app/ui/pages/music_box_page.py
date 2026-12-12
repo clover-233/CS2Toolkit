@@ -316,6 +316,15 @@ class MvpBannerDialog(MessageBoxBase):
         self.kills.setValue(-1 if settings['kills'] is None else settings['kills'])
         form.addRow('击杀数', self.kills)
 
+        counter_row = QHBoxLayout()
+        self.count_switch = SwitchButton(self)
+        self.count_switch.setChecked(settings['count_enabled'])
+        self.count_label = CaptionLabel(f'本音乐盒已累计 {controller.local_mvp_count()} 次 MVP', self)
+        counter_row.addWidget(self.count_switch)
+        counter_row.addWidget(self.count_label, 1)
+        form.addRow('MVP 计数', counter_row)
+        self.count_switch.setToolTip('仅累计开启后工具箱确认的本人 MVP，按音乐盒保存在本机；关闭保留次数。不是 Steam 库存中的官方计数。')
+
         self.seconds = SpinBox(self)
         self.seconds.setRange(1, 15)
         self.seconds.setSuffix(' 秒')
@@ -326,6 +335,7 @@ class MvpBannerDialog(MessageBoxBase):
         for field in (self.name, self.music, self.award):
             field.textChanged.connect(self._update_preview)
         self.kills.valueChanged.connect(self._update_preview)
+        self.count_switch.checkedChanged.connect(self._update_preview)
         self.preview_team.currentIndexChanged.connect(self._update_preview)
         self.finished.connect(self.banner.stop)
         self._update_preview()
@@ -334,6 +344,7 @@ class MvpBannerDialog(MessageBoxBase):
         return dict(self.controller.current_mvp_banner(), avatar=self.avatar_path, music_cover=self.cover_path,
                     name=self.name.text(), music=self.music.text(), award=self.award.text(), font_family=self.font_family,
                     kills=None if self.kills.value() == -1 else self.kills.value(),
+                    count_enabled=self.count_switch.isChecked(),
                     seconds=self.seconds.value(), layout=self.banner_layout.copy())
 
     def _choose_avatar(self):

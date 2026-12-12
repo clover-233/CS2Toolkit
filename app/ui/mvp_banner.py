@@ -56,6 +56,7 @@ class MvpBanner(QWidget, BannerPainting):
         self._avatar = QPixmap()
         self._cover_path = None
         self._cover = QPixmap()
+        self._mvp_count = None
         self._gif_size = QSize()
         self._avatar_movie = None
         self._text = ('', '', '')
@@ -100,7 +101,11 @@ class MvpBanner(QWidget, BannerPainting):
         self.stop()
         super().closeEvent(event)
 
-    def set_content(self, avatar, name, music, award, team='CT', font_family='', music_cover=''):
+    def set_content(self, avatar, name, music, award, team='CT', font_family='', music_cover='', mvp_count=None):
+        count = mvp_count if type(mvp_count) is int and mvp_count >= 0 else None
+        if count != self._mvp_count:
+            self._panel_cache_key = None
+        self._mvp_count = count
         text = (award, name, music)
         palette = PALETTES.get(team, PALETTES['CT'])
         signature = artwork_signature(avatar, music_cover)
@@ -119,7 +124,7 @@ class MvpBanner(QWidget, BannerPainting):
         self._text = text
         self._font_family = font_family
         self._palette = palette
-        self.setAccessibleName(' · '.join(self._text))
+        self.setAccessibleName(' · '.join(self._text) + (f' · 本地 MVP {count}' if count is not None else ''))
         self.update()
 
     def _load_avatar(self, path):

@@ -11,6 +11,7 @@ from .music_box_player import MusicBoxPlayer
 from .music_bomb_visual import BombVisualMonitor
 from .music_round_clock import RoundClockMonitor
 from .mvp_banner_settings import MVP_AWARD, mvp_banner_settings
+from .mvp_counter import MvpCounterStore
 from .startup_sound import startup_game_session
 
 DEFAULT_SETTINGS = {'enabled': False, 'volume': 50, 'selected_kit': '',
@@ -77,6 +78,10 @@ class MusicBoxController(QObject):
         self.status = '未启用，准备好音乐切片后即可配置'
         self._last_gsi = None
         self._startup_session = None
+        self.mvp_counts = MvpCounterStore(config_manager.work_dir)
+        self._mvp_count_scope = None
+        self._mvp_count_epoch = ''
+        self._mvp_count_last = None
         self._startup_begin = None
         self._startup_pending = None
         self.round_seconds_remaining = None
@@ -164,7 +169,7 @@ class MusicBoxController(QObject):
         award = settings['award']
         if kills is None and award == MVP_AWARD:
             award = '回合 MVP'
-        return {
+        content = {
             'avatar': settings['avatar'],
             'music_cover': settings['music_cover'],
             'name': settings['name'] or player_name or '玩家',
@@ -172,6 +177,39 @@ class MusicBoxController(QObject):
             'award': award.replace('{kills}', '—' if kills is None else str(kills)),
             'font_family': settings['font_family'],
         }
+        if settings['count_enabled']:
+            content['mvp_count'] = self.local_mvp_count()
+        return content
+
+    def local_mvp_count(self):
+        return self.mvp_counts.count(self.kit['id']) if self.kit else 0
+
+    def _track_local_mvp(self,state,cue):
+        provider=str(object_node(state.get('provider')).get('steamid') or '')
+        player=object_node(state.get('player'))
+        map_info=object_node(state.get('map'))
+        scope=(provider,map_info.get('name'))
+        mvps=number(object_node(player.get('match_stats')).get('mvps'))
+        local=provider and str(player.get('steamid') or '')==provider
+        if scope!=self._mvp_count_scope or (local and object_node(state.get('round')).get('phase')=='freezetime'
+                and mvps is not None and self._mvp_count_last is not None and mvps<self._mvp_count_last):
+            import uuid
+            self._mvp_count_epoch=uuid.uuid4().hex
+            self._mvp_count_scope=scope
+            self._mvp_count_last=None
+        if local and mvps is not None:self._mvp_count_last=mvps
+        if (not cue or cue.event!='mvp' or not self.enabled or not self.kit or not local
+                or player.get('activity')=='spectating' or player.get('spectarget') not in (None,0,'0',-1,'-1','',provider)
+                or map_info.get('mode') in ('demo','gotv')
+                or not self.current_mvp_banner()['count_enabled']):return
+        # The engine emits a local award once; the persistent ledger additionally
+        # guards repeated data following an in-process GSI reconnect/reset.
+        key=repr((self._mvp_count_epoch,provider,self.engine.map_name,self.engine.round_number,mvps))
+        try:
+            total=self.mvp_counts.increment(self.kit['id'],key)
+            self.diagnostic.emit('music_mvp_count',{'count':total})
+        except OSError as error:
+            self.diagnostic.emit('music_mvp_count_failed',{'kind':type(error).__name__})
 
     def reload_library(self):
         self._cue_choice = None
@@ -516,6 +554,7 @@ class MusicBoxController(QObject):
         previous_phase = self.engine.phase
         previous_map = self.engine.map_name
         cue = self.engine.process(state)
+        self._track_local_mvp(state,cue)
         if first:
             self._observe_startup()
         self._sync_t_bomb_override_round()

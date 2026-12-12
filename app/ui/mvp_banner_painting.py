@@ -77,7 +77,11 @@ class BannerPainting:
 
         _, name, music = self._text
         self._draw_text(painter, QRectF(215, 34, 356, 27), name, 25, palette.name, True)
-        self._draw_text(painter, QRectF(215, 67, 356, 17), music, 13, palette.music)
+        count = getattr(self, '_mvp_count', None)
+        self._draw_text(painter, QRectF(215, 60 if count is not None else 67, 356, 17), music, 13, palette.music)
+        if count is not None:
+            # The game's MVPMusicKitStatTrak is a separate line under the kit name.
+            self._draw_text(painter, QRectF(215, 77, 356, 14), f'StatTrak™  MVP: {count:,}', 12, '#cf9444', True)
 
     @staticmethod
     def _draw_square_artwork(painter, rect, pixmap):
