@@ -4,7 +4,7 @@
 
 ## 项目状态
 
-- 当前版本：`1.6.9` 正式版，更新内容见 [1.6.9 更新日志](docs/releases/1.6.9.md)。
+- 当前版本为 `1.7.0` 正式版，更新内容见 [1.7.0 更新日志](docs/releases/1.7.0.md)。
 - 技术栈：`Python`、`PySide6`、`PySide6-Fluent-Widgets`
 - 当前平台：`Windows 10/11`
 - 主要依赖：`PySide6`、`PySide6-Fluent-Widgets`、`requests`、`pycaw`
