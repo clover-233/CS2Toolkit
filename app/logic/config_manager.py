@@ -545,6 +545,12 @@ class ConfigManager:
                         return rel_dir
 
                     rel_name = f"resources/{category}/{basename}"
+                    if category == 'gsi':
+                        # Two result clips from different folders may share a filename.
+                        suffix = 2
+                        while rel_name.casefold() in (p.casefold() for p in file_map.values()):
+                            rel_name = f"resources/{category}/{suffix}_{basename}"
+                            suffix += 1
                     zipf.write(abs_path, rel_name)
                     file_map[abs_path] = rel_name
                     return rel_name
@@ -591,6 +597,8 @@ class ConfigManager:
                     included_resources.append("游戏内实时音效配置")
                     for e in export_data.get("gsi_events", []):
                         e["sound"] = _add_path(e.get("sound"), "gsi")
+                        if e.get("miss_sound"):
+                            e["miss_sound"] = _add_path(e["miss_sound"], "gsi")
                         if "sounds_1_5" in e:
                             for s in e["sounds_1_5"]:
                                 s["path"] = _add_path(s.get("path"), "gsi")
@@ -762,6 +770,8 @@ class ConfigManager:
             # 4. gsi_events
             for e in imported_config.get("gsi_events", []):
                 e["sound"] = _resolve_path(e.get("sound"))
+                if e.get("miss_sound"):
+                    e["miss_sound"] = _resolve_path(e["miss_sound"])
                 if "sounds_1_5" in e:
                     for s in e["sounds_1_5"]:
                         s["path"] = _resolve_path(s.get("path"))

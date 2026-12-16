@@ -2,13 +2,89 @@ from PySide6.QtWidgets import QWidget, QDialog, QVBoxLayout, QHBoxLayout, QFormL
 from PySide6.QtCore import Qt
 from qfluentwidgets import (
     TitleLabel, SubtitleLabel, BodyLabel, LineEdit, ComboBox, 
-    PushButton, Slider, MessageBox, CheckBox, EditableComboBox, MessageBoxBase
+    PushButton, Slider, MessageBox, CheckBox, EditableComboBox, MessageBoxBase, DoubleSpinBox,
+    ToolButton, FluentIcon, CaptionLabel, StrongBodyLabel
 )
 import os
-from .components import REALTIME_EVENT_ITEMS, REALTIME_EVENT_MAPPING, RETIRED_REALTIME_EVENTS
+from .components import REALTIME_EVENT_ITEMS, REALTIME_EVENT_MAPPING, RETIRED_REALTIME_EVENTS, FIXED_EVENT_TARGETS
+from ..logic.sound_player import SoundPlayer, clip_seconds
 from .builtin_media_dialog import BuiltinMediaDialog
 from .dialog_scrolling import fit_dialog_contents
 
+
+
+class ResultClip(QWidget):
+    def __init__(self, title, preview, parent):
+        super().__init__(parent)
+        self.path = ''
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.addWidget(StrongBodyLabel(title))
+        files = QHBoxLayout()
+        self.file = LineEdit()
+        self.file.setReadOnly(True)
+        self.file.setPlaceholderText('未设置')
+        files.addWidget(self.file, 1)
+        browse = PushButton('浏览')
+        browse.clicked.connect(self._browse)
+        builtin = PushButton('选择软件已有')
+        builtin.clicked.connect(self._builtin)
+        self.clear = ToolButton(FluentIcon.DELETE)
+        self.clear.setToolTip('清除音效')
+        self.clear.clicked.connect(lambda: self.set_path(''))
+        self.listen = ToolButton(FluentIcon.PLAY)
+        self.listen.setToolTip('按设置时长试听')
+        self.listen.clicked.connect(lambda: preview(self))
+        for control in (browse, builtin, self.listen, self.clear):
+            files.addWidget(control)
+        layout.addLayout(files)
+        options = QHBoxLayout()
+        self.volume = Slider(Qt.Horizontal)
+        self.volume.setRange(0, 100)
+        self.volume.setValue(50)
+        level = BodyLabel('50%')
+        level.setFixedWidth(44)
+        self.volume.valueChanged.connect(lambda value: level.setText(f'{value}%'))
+        self.duration = DoubleSpinBox()
+        self.duration.setRange(0, 3600)
+        self.duration.setDecimals(2)
+        self.duration.setSingleStep(.1)
+        self.duration.setSuffix(' 秒')
+        self.duration.setMinimumWidth(140)
+        options.addWidget(BodyLabel('音量'))
+        options.addWidget(self.volume, 1)
+        options.addWidget(level)
+        options.addWidget(BodyLabel('最长播放'))
+        options.addWidget(self.duration)
+        layout.addLayout(options)
+        self.set_path('')
+
+    def set_path(self, path):
+        self.path = path or ''
+        self.file.setText(os.path.basename(self.path))
+        self.file.setToolTip(self.path)
+        self.listen.setEnabled(bool(self.path))
+        self.clear.setEnabled(bool(self.path))
+
+    def _browse(self):
+        path, _ = QFileDialog.getOpenFileName(self, '选择音效', '', '音效文件 (*.mp3 *.wav)')
+        if path:
+            self.set_path(path)
+
+    def _builtin(self):
+        dialog = BuiltinMediaDialog('audio', self.window())
+        if dialog.exec():
+            self.set_path(dialog.selected_path)
+        dialog.deleteLater()
+
+    def load(self, config, prefix):
+        self.set_path(config.get(prefix + 'sound'))
+        self.volume.setValue(config.get(prefix + 'volume', 50))
+        self.duration.setValue(clip_seconds(config.get(prefix + 'duration')))
+
+    def save(self, prefix):
+        return {prefix + 'sound': self.path, prefix + 'volume': self.volume.value(),
+                prefix + 'duration': self.duration.value()}
 
 
 class AddEventDialog(MessageBoxBase):
@@ -17,6 +93,8 @@ class AddEventDialog(MessageBoxBase):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.sound_path = ""
+        self.preview_player = SoundPlayer()
+        self.finished.connect(lambda *_: self.preview_player.stop_channel('preview'))
 
         # Remove the TitleLabel we previously added since we use MessageBoxBase's title now
         self.titleLabel = SubtitleLabel('添加新的事件', self)
@@ -149,6 +227,19 @@ class AddEventDialog(MessageBoxBase):
         basic_layout.addRow(BodyLabel("音量:"), volume_layout)
         
         form_layout.addRow(self.basic_container)
+
+        self.result_container = QWidget()
+        results = QVBoxLayout(self.result_container)
+        results.setContentsMargins(0, 0, 0, 0)
+        results.setSpacing(14)
+        self.kill_clip = ResultClip('击杀', self._preview_result, self.result_container)
+        self.miss_clip = ResultClip('未击杀（包括命中但未击杀）', self._preview_result, self.result_container)
+        results.addWidget(self.kill_clip)
+        results.addWidget(self.miss_clip)
+        hint = CaptionLabel('0 秒表示播放完整音效。可只设置一项。\n开火后约 0.45 秒内未收到击杀记录，就播放未击杀音效。')
+        hint.setWordWrap(True)
+        results.addWidget(hint)
+        form_layout.addRow(self.result_container)
         
         # 连杀配置容器
         self.advanced_container = QWidget()
@@ -176,6 +267,13 @@ class AddEventDialog(MessageBoxBase):
         self.event_type_combo.setCurrentIndex(1)  # 默认选择"全局击杀"
         self._on_event_type_changed(1)
         
+    def _preview_result(self, clip):
+        if not os.path.isfile(clip.path):
+            MessageBox('无法试听', '音效文件不存在，请重新选择。', self).exec()
+            return
+        self.preview_player.play_sound(clip.path, clip.volume.value(), channel='preview',
+                                       duration=clip.duration.value())
+
     def _append_sound_row(self):
         index = len(self.advanced_inputs)
         row = QWidget(self.advanced_container)
@@ -254,7 +352,10 @@ class AddEventDialog(MessageBoxBase):
             self.advanced_checkbox.hide()
             self.advanced_checkbox.setChecked(False)
             
-        if REALTIME_EVENT_MAPPING.get(index) in ('kill','headshot'):
+        event = REALTIME_EVENT_MAPPING.get(index)
+        self.result_container.setVisible(event == 'awp_result')
+        self.basic_container.setVisible(event != 'awp_result' and not self.advanced_checkbox.isChecked())
+        if event in FIXED_EVENT_TARGETS:
             self.weapon_name_input.setCurrentText("全局事件")
             self.weapon_name_label.hide()
             self.weapon_name_input.hide()
@@ -326,6 +427,13 @@ class AddEventDialog(MessageBoxBase):
     
     def _validate_and_accept(self):
         # 验证输入并接受对话框
+        if REALTIME_EVENT_MAPPING.get(self.event_type_combo.currentIndex()) == 'awp_result':
+            paths = [clip.path for clip in (self.kill_clip, self.miss_clip) if clip.path]
+            if not paths or not all(os.path.isfile(path) for path in paths):
+                MessageBox('请检查音效', '至少选择一项音效，并确保所选文件存在。', self).exec()
+                return
+            self.accept()
+            return
         # 验证武器名称
         weapon_name = self.weapon_name_input.currentText().strip()
         if not weapon_name:
@@ -370,14 +478,17 @@ class AddEventDialog(MessageBoxBase):
         event_type = event_mapping.get(event_index, "active")
         
         # 为全局事件设置正确的武器名称
-        if event_type in ('kill','headshot'):
-            weapon_name = "全局事件"
+        weapon_name = FIXED_EVENT_TARGETS.get(event_type, weapon_name)
         
         # 为事件生成名称
         if event_index == 1:
             name = "全局击杀音效"
         elif event_type=='headshot':
             name='爆头击杀音效'
+        elif event_type == 'player_death':
+            name = '玩家死亡音效'
+        elif event_type == 'awp_result':
+            name = 'AWP 开火判定'
         else:
             name = f"{weapon_name}_{event_type}"
         
@@ -391,6 +502,9 @@ class AddEventDialog(MessageBoxBase):
             "is_advanced": self.advanced_checkbox.isChecked()
         }
         
+        if event_type == 'awp_result':
+            config.update(self.kill_clip.save(''))
+            config.update(self.miss_clip.save('miss_'))
         if config["is_advanced"]:
             sounds_1_5 = []
             for item in self.advanced_inputs:
@@ -410,6 +524,11 @@ class AddEventDialog(MessageBoxBase):
         event_index_mapping = {event: index for index, event in REALTIME_EVENT_MAPPING.items()}
         event_index = event_index_mapping.get(event_type, 3)
         self.event_type_combo.setCurrentIndex(event_index)
+        if event_type == 'awp_result':
+            self.kill_clip.load(config, '')
+            self.miss_clip.load(config, 'miss_')
+            self._update_ui_state_for_event_type(event_index)
+            return
         
         # 设置音量
         volume = config.get("volume", 100)

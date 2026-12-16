@@ -8,9 +8,13 @@ from qfluentwidgets import StrongBodyLabel, BodyLabel, PushButton
 REALTIME_EVENT_ITEMS = (
     '--- 全局音效 ---', '全局击杀', '--- 其他音效 ---',
     '切换到', '换弹', '使用武器击杀', '道具投出', '爆头击杀',
+    'AWP 开火判定', '玩家死亡',
 )
-REALTIME_EVENT_MAPPING = {1: 'kill', 3: 'active', 4: 'reloading', 5: 'weapon_kill', 6: 'grenade_thrown', 7:'headshot'}
-RETIRED_REALTIME_EVENTS = frozenset(('bomb_planted', 'bomb_defused', 'player_death'))
+REALTIME_EVENT_MAPPING = {1: 'kill', 3: 'active', 4: 'reloading', 5: 'weapon_kill', 6: 'grenade_thrown',
+                          7: 'headshot', 8: 'awp_result', 9: 'player_death'}
+RETIRED_REALTIME_EVENTS = frozenset(('bomb_planted', 'bomb_defused'))
+FIXED_EVENT_TARGETS = {'kill': '全局事件', 'headshot': '全局事件', 'player_death': '全局事件',
+                       'awp_result': 'weapon_awp'}
 
 
 class ActionCard(QWidget):
@@ -141,6 +145,8 @@ class EventConfigWidget(QWidget):
         self.on_change = on_change
         self.on_edit = on_edit
         self.sound_path = ""
+        self.result_options = {}
+        self.event_enabled = True
         self.is_advanced = False
         self.sounds_1_5 = []
 
@@ -243,7 +249,8 @@ class EventConfigWidget(QWidget):
         layout.addWidget(self.event_type_combo)
         layout.addWidget(BodyLabel("时，播放"))
         layout.addWidget(self.sound_path_label, 1)
-        layout.addWidget(BodyLabel("音量:"))
+        self.volume_caption = BodyLabel("音量:")
+        layout.addWidget(self.volume_caption)
         layout.addWidget(self.volume_slider)
         layout.addWidget(self.volume_label)
         layout.addWidget(self.test_btn)
@@ -255,6 +262,9 @@ class EventConfigWidget(QWidget):
         self.on_change = callback
 
     def select_sound_file(self):
+        if REALTIME_EVENT_MAPPING.get(self.event_type_combo.currentIndex()) == 'awp_result':
+            self._handle_edit()
+            return
         # 选择音效文件
         path, _ = QFileDialog.getOpenFileName(self, "选择音效文件", "", "音效文件 (*.mp3 *.wav)")
         if path:
@@ -267,6 +277,8 @@ class EventConfigWidget(QWidget):
         # 当音量滑块值改变时更新显示
         self.volume_label.setText(f"{value}%")
         self.volume_slider.setToolTip(f"音量: {value}%")
+        if self.on_change:
+            self.on_change()
 
 
 
@@ -316,7 +328,24 @@ class EventConfigWidget(QWidget):
                 # 手动调用更新逻辑
                 index = 3
         
-        if REALTIME_EVENT_MAPPING.get(index) in ('kill','headshot'):
+        self._update_ui_state_for_event_type(index)
+        if self.on_change:
+            self.on_change()
+
+    def _update_ui_state_for_event_type(self, index):
+        event = REALTIME_EVENT_MAPPING.get(index)
+        paired = event == 'awp_result'
+        for control in (self.volume_caption, self.volume_slider, self.volume_label, self.test_btn):
+            control.setVisible(not paired)
+        if event not in ('kill', 'headshot', 'weapon_kill'):
+            self.is_advanced = False
+        self.sound_path_label.setEnabled(not self.is_advanced)
+        self.volume_slider.setEnabled(not self.is_advanced)
+        if paired:
+            self.sound_path_label.setText('设置 / 试听击杀与未击杀音效')
+        elif not self.is_advanced:
+            self.sound_path_label.setText(os.path.basename(self.sound_path) or '选择音效文件')
+        if event in FIXED_EVENT_TARGETS:
             # 对于全局事件，设置武器名称为固定值并隐藏
             self.weapon_name_input.setCurrentText("全局事件")
             self.when_label.hide()
@@ -341,54 +370,6 @@ class EventConfigWidget(QWidget):
             self.weapon_name_input.setEnabled(True)
             if self.weapon_name_input.currentText() == "全局事件":
                 self.weapon_name_input.setCurrentText("")
-        
-        # 触发变化回调，用于动态更新分类显示
-        if self.on_change:
-            self.on_change()
-
-    def _update_ui_state_for_event_type(self, index):
-        # 更新UI状态但不触发回调（用于set_config）
-        # 防止选择分类标题
-        if index in [0, 2]:  # 分类标题索引
-            # 如果选择了分类标题，跳转到下一个有效选项
-            if index == 0:  # 全局音效分类
-                # 阻止信号触发，避免递归调用
-                self.event_type_combo.blockSignals(True)
-                self.event_type_combo.setCurrentIndex(1)  # 跳转到"全局击杀"
-                self.event_type_combo.blockSignals(False)
-                index = 1
-            elif index == 2:  # 其他音效分类
-                # 阻止信号触发，避免递归调用
-                self.event_type_combo.blockSignals(True)
-                self.event_type_combo.setCurrentIndex(3)  # 跳转到"切换到"
-                self.event_type_combo.blockSignals(False)
-                index = 3
-        
-        if REALTIME_EVENT_MAPPING.get(index) in ('kill','headshot'):
-            # 对于全局事件，设置武器名称为固定值并隐藏
-            self.weapon_name_input.setCurrentText("全局事件")
-            self.when_label.hide()
-            self.weapon_name_input.hide()
-        elif index == 5:  # 使用武器击杀
-            # 对于使用武器击杀事件，显示武器名称输入
-            self.when_label.show()
-            self.weapon_name_input.show()
-            self.weapon_name_input.setEnabled(True)
-            if self.weapon_name_input.currentText() == "全局事件":
-                self.weapon_name_input.setCurrentText("")
-        elif index == 6:  # 道具投出
-            self.when_label.show()
-            self.weapon_name_input.show()
-            self.weapon_name_input.setEnabled(True)
-            if self.weapon_name_input.currentText() == "全局事件":
-                self.weapon_name_input.setCurrentText("所有道具")
-        else:
-            # 对于武器事件，显示武器名称输入
-            self.when_label.show()
-            self.weapon_name_input.show()
-            self.weapon_name_input.setEnabled(True)
-            if self.weapon_name_input.currentText() == "全局事件":
-                self.weapon_name_input.setCurrentText("")
 
     def get_config(self):
         # 返回此小部件的配置字典
@@ -401,8 +382,7 @@ class EventConfigWidget(QWidget):
         event_mapping = REALTIME_EVENT_MAPPING
         
         # 强制为全局事件设置武器名称，防止意外覆盖
-        if REALTIME_EVENT_MAPPING.get(event_index) in ('kill','headshot'):
-            weapon_name = "全局事件"
+        weapon_name = FIXED_EVENT_TARGETS.get(event_mapping.get(event_index), weapon_name)
             
         config = {
             "weapon": weapon_name,
@@ -412,6 +392,10 @@ class EventConfigWidget(QWidget):
             "is_advanced": self.is_advanced
         }
         
+        if not self.event_enabled:
+            config['enabled'] = False
+        if config['event'] == 'awp_result':
+            config.update(self.result_options)
         if self.is_advanced:
             config["sounds_1_5"] = self.sounds_1_5
         
@@ -446,10 +430,10 @@ class EventConfigWidget(QWidget):
             self.event_type_combo.setCurrentIndex(event_index)
             self.event_type_combo.blockSignals(False)
             
-            # 手动处理UI状态更新，不触发回调
-            self._update_ui_state_for_event_type(event_index)
-            
-            self.is_advanced = config.get("is_advanced", False)
+            self.result_options = {k: config[k] for k in ('duration', 'miss_sound', 'miss_duration', 'miss_volume') if k in config}
+            self.event_enabled = config.get("enabled", True)
+            self.sound_path = config.get("sound") or ''
+            self.is_advanced = config.get("is_advanced", False) and event_type in ('kill', 'headshot', 'weapon_kill')
             self.sounds_1_5 = config.get("sounds_1_5", [])
             
             if self.is_advanced:
@@ -469,6 +453,7 @@ class EventConfigWidget(QWidget):
                 volume = config.get("volume", 50)
                 self.volume_slider.setValue(volume)
                 self._on_volume_changed(volume)
+            self._update_ui_state_for_event_type(event_index)
         finally:
             # 恢复回调
             self.on_change = original_callback

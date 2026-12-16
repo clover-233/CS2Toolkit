@@ -42,17 +42,22 @@ def weapon_context(player, mode=''):
     return label, reward
 
 
-def kill_weapon_context(player, previous_weapons, mode=''):
-    """Best-effort inventory attribution; a switch alone is not a kill event."""
-    current = _mapping(player.get('weapons'))
+def ammo_decreases(current, previous_weapons):
+    """Yield matching GSI inventory slots whose clip count decreased."""
     previous_weapons = _mapping(previous_weapons)
-    fired = []
-    for slot, item in current.items():
+    for slot, item in _mapping(current).items():
         item, old = _mapping(item), _mapping(previous_weapons.get(slot))
         now_ammo, old_ammo = _count(item.get('ammo_clip')), _count(old.get('ammo_clip'))
         if (item.get('name') == old.get('name') and now_ammo is not None
                 and old_ammo is not None and now_ammo < old_ammo):
-            fired.append(dict(item, state='active'))
+            yield old, item
+
+
+def kill_weapon_context(player, previous_weapons, mode=''):
+    """Best-effort inventory attribution; a switch alone is not a kill event."""
+    current = _mapping(player.get('weapons'))
+    previous_weapons = _mapping(previous_weapons)
+    fired = [dict(item, state='active') for _, item in ammo_decreases(current, previous_weapons)]
     if len(fired) == 1:
         return weapon_context({'weapons': {'fired': fired[0]}}, mode)
     active = next((_mapping(item) for item in current.values()

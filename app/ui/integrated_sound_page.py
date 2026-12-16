@@ -17,6 +17,7 @@ import time
 from .components import EventConfigWidget, RETIRED_REALTIME_EVENTS
 from .event_dialog import AddEventDialog
 from ..logic.sound_player import SoundPlayer
+from ..logic.result_audio import ResultAudioTracker
 from .styles import UIStyles
 
 DEBUG_GSI_LOG = False
@@ -41,6 +42,8 @@ class IntegratedSoundPage(QWidget):
         self.config_manager = config_manager
         self.parent = parent
         self.sound_player = SoundPlayer()
+        self._result_audio = ResultAudioTracker(self, self._play_result_sound)
+        self._awp_kill_played = False
         self.previous_weapon_states = {}  # 存储之前的武器状态
         self.current_pack_path = None
 
@@ -495,10 +498,43 @@ class IntegratedSoundPage(QWidget):
         self.config_manager.config['gsi_events'] = list(self._runtime_events)
         self.config_manager.save_config()
 
+    @property
+    def _runtime_events(self):
+        return self._events
+
+    @_runtime_events.setter
+    def _runtime_events(self, events):
+        self._events = events
+        self._result_types = {e.get('event') for e in events if e.get('enabled') is not False
+                              and e.get('event') in ('awp_result', 'player_death')}
+        self._result_audio.reset()
+
+    def _play_result_sound(self, event, *, miss=False):
+        if self.config_manager and not self.config_manager.get('gsi_enabled', True):
+            return False
+        if event == 'awp_result' and not miss and owns_kills(self.config_manager):
+            return False
+        prefix = 'miss_' if miss else ''
+        for rule in self._runtime_events:
+            if rule.get('event') != event or rule.get('enabled') is False:
+                continue
+            path = rule.get(prefix + 'sound')
+            if isinstance(path, str) and path and os.path.isfile(path):
+                channel = 'death' if event == 'player_death' else ('awp_miss' if miss else 'kill')
+                self.sound_player.play_sound(path, rule.get(prefix + 'volume', 50), channel=channel,
+                                             duration=rule.get(prefix + 'duration', 0))
+                return True
+        return False
+
     def process_game_state(self, game_state: dict):
         """处理游戏状态数据"""
         if self.config_manager and not self.config_manager.get("gsi_enabled", True):
+            self._result_audio.reset()
             return
+
+        self._awp_kill_played = False
+        if getattr(self, '_result_types', None):
+            self._awp_kill_played = self._result_audio.observe(game_state, awp='awp_result' in self._result_types)
 
         map_name = game_state.get('map', {}).get('name', '')
         previous_map = getattr(self, '_kill_session_map', None)
@@ -899,9 +935,9 @@ class IntegratedSoundPage(QWidget):
                 current_weapon = last_active_weapon
 
             # 优先级：特定武器击杀 > 全局击杀
-            played_sound = False
+            played_sound = self._awp_kill_played
 
-            if self._last_kill_feedback.get('headshot') is True:
+            if not played_sound and self._last_kill_feedback.get('headshot') is True:
                 played_sound=self._play_kill_sound('headshot',None,self.round_kills)
 
             # 1. 尝试播放特定武器击杀音效 (必须满足武器名称精确匹配)
