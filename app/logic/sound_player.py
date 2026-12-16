@@ -164,6 +164,12 @@ class SoundPlayer:
                 fade.setDuration(fade_ms)
                 fade.setStartValue(output.volume())
                 fade.setEndValue(0.)
-                fade.finished.connect(lambda clip=info: self._finish(clip))
+                # Qt's animation clock can start late after a busy UI frame.
+                # Measure the stop deadline from the event, not the first frame.
+                deadline = QTimer(info['player'])
+                deadline.setSingleShot(True)
+                deadline.setTimerType(Qt.PreciseTimer)
+                deadline.timeout.connect(lambda clip=info: self._finish(clip))
+                deadline.start(fade_ms)
                 info['fade'] = fade
                 fade.start()

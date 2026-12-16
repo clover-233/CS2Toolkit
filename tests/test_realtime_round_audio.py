@@ -1,4 +1,5 @@
 import tempfile
+import time
 import unittest
 import wave
 from pathlib import Path
@@ -116,6 +117,15 @@ class RoundAudioTests(unittest.TestCase):
         self.send(over)
         self.assertIs(self.only(), first)
         pump(400)
+        self.assertFalse(self.player._players)
+
+    def test_delayed_first_animation_frame_does_not_extend_round_audio(self):
+        self.player.play_sound(self.clip, channel='death')
+        pump(80)
+        self.send(dict(snapshot(5), round={'phase': 'over'}))
+        self.only()
+        time.sleep(.34)  # The GUI cannot deliver the first animation tick in time.
+        pump(40)
         self.assertFalse(self.player._players)
 
     def test_gameover_blocks_new_events_and_exit_interrupts_fade(self):
