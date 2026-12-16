@@ -100,6 +100,7 @@ class MusicEventEngine:
         self.visual_plant_time = None
         self.server_bomb_planted = False
         self.server_plant_received_at = None
+        self._retakes_pending = False
         self._delay_sampled = False
         self.plant_signal_source = ''
         self.bomb_timer_compensation_ms = 0
@@ -235,6 +236,19 @@ class MusicEventEngine:
             # Retain confirmation through lagging or temporarily absent fields.
             bomb_state, planted = 'planted', True
             self.plant_signal_source = 'confirmed_previous'
+        # Official Retakes starts with a plant. Only predict on a witnessed
+        # freeze -> live edge, never on a mid-round join or during warmup.
+        retakes_start = (self.phase == 'freezetime' and phase == 'live'
+                         and map_info.get('mode') == 'retakes' and map_info.get('phase') == 'live'
+                         and not terminal and bomb_state != 'defusing')
+        if terminal or round_changed or planted or map_info.get('phase') == 'warmup':
+            self._retakes_pending = False
+        if retakes_start and not planted:
+            self._retakes_pending = True
+        if self._retakes_pending:
+            # Keep the prediction separate from real server confirmation.
+            bomb_state, planted = 'planted', True
+            self.plant_signal_source = 'retakes_start'
         if self.visual_plant_time is not None:
             if terminal:
                 self.visual_plant_time = None
@@ -295,6 +309,7 @@ class MusicEventEngine:
             # Incomplete packets while the menu is open must not restart it.
             self.selecting_team = True
         if entered_menu:
+            self._retakes_pending = False
             self.round_paused = False
             self.pause_source = ''
             self.pause_field = ''
@@ -342,7 +357,7 @@ class MusicEventEngine:
                 self._local_c4_loss = None
                 self.local_plant_time = None
                 self.round_result = ''
-            elif phase == 'live' and self.phase == 'freezetime':
+            elif phase == 'live' and self.phase == 'freezetime' and not retakes_start:
                 candidates.append('round_start')
             if planted and self.bomb_state not in ('planted', 'defusing'):
                 self._bomb_pause_seconds = 0
@@ -351,10 +366,10 @@ class MusicEventEngine:
                 candidates.append('bomb_planted')
                 self.ten_played.discard('bomb_ten_seconds')
                 # Estimate only a newly observed plant, never a mid-round join.
-                if (self.estimate_timers and (self.phase == 'live' or self.local_plant_time is not None)
+                if (self.estimate_timers and (retakes_start or self.phase == 'live' or self.local_plant_time is not None)
                         and not (bomb_state == 'defusing' and self.server_plant_received_at == now)):
                     own_plant = self.planter_id and self.planter_id == self.local_id
-                    self.bomb_timer_compensation_ms = self.gsi_plant_delay_ms if not own_plant else 0
+                    self.bomb_timer_compensation_ms = 0 if retakes_start or own_plant else self.gsi_plant_delay_ms
                     anchor = self.local_plant_time if self.local_plant_time is not None else now - self.bomb_timer_compensation_ms / 1000
                     self.bomb_deadline = anchor + self.bomb_seconds
                     self.bomb_estimated = True
