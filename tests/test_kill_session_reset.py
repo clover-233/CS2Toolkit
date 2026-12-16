@@ -63,18 +63,19 @@ class KillSessionResetTests(unittest.TestCase):
                 handler.cleanup(); handler.deleteLater(); APP.processEvents()
 
     def test_leaving_map_clears_audio_streak_and_next_map_only_baselines(self):
-        page = SimpleNamespace(config_manager=None, previous_kills=4, round_kills=4,
-                               previous_round_kills=4, previous_weapon_states={'weapon': 'active'},
-                               previous_deaths=0, previous_observer_slot=None, previous_round_phase='live',
-                               previous_observing_state=False, previous_is_alive=True,
-                               _kill_session_map='de_test', _process_weapon_events=Mock(),
-                               _process_kill_events=Mock())
-        IntegratedSoundPage.process_game_state(page, {'player': packet(4)['player']})
+        page = IntegratedSoundPage()
+        self.addCleanup(page.deleteLater)
+        page.process_game_state(packet(0))
+        page.process_game_state(packet(4))
+        self.assertEqual(page.round_kills, 4)
+        page.previous_weapon_states['weapon'] = 'active'
+        page._process_kill_events = Mock()
+        page.process_game_state({'player': packet(4)['player']})
         self.assertEqual(page.round_kills, 0)
         self.assertEqual(page.previous_round_kills, 0)
         self.assertFalse(page.previous_weapon_states)
         page._process_kill_events.assert_not_called()
-        IntegratedSoundPage.process_game_state(page, packet(4))
+        page.process_game_state(packet(4))
         self.assertEqual(page.previous_kills, 4)
         page._process_kill_events.assert_not_called()
 

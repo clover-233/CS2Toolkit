@@ -47,7 +47,10 @@ class ResultAudioTracker:
         stats = _mapping(player.get('match_stats'))
         health = _count(_mapping(player.get('state')).get('health'))
         kills, deaths = _count(stats.get('kills')), _count(stats.get('deaths'))
-        key = (game_map['name'], game_map.get('round'), identity, player['team'])
+        # The round counter may advance in the same packet as the final death.
+        # Keep the local baseline until that last result has been consumed.
+        number = self.key[1] if phase == 'over' and self.key else game_map.get('round')
+        key = (game_map['name'], number, identity, player['team'])
         if (key != self.key or (kills is not None and self.kills is not None and kills < self.kills)
                 or (deaths is not None and self.deaths is not None and deaths < self.deaths)):
             self.reset()

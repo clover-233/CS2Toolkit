@@ -1,6 +1,6 @@
 from PySide6.QtMultimedia import QMediaPlayer
 from .audio_output_manager import create_audio_output
-from PySide6.QtCore import QUrl, QTimer, Qt
+from PySide6.QtCore import QPropertyAnimation, QUrl, QTimer, Qt
 import os
 import math
 
@@ -35,22 +35,20 @@ class SoundPlayer:
             print(f"音效文件不存在: {sound_path}")
             return
 
-        # 如果指定了专属通道，则停止该通道下正在播放的所有旧音效，实现打断机制
-        if channel != "default":
-            for player_info in self._players:
-                if player_info.get('channel') == channel and not player_info['finished']:
-                    player_info['player'].stop()
-                    player_info['finished'] = True
-
-        # 清理已完成播放的播放器
         self._cleanup_finished_players()
+        # Only repeated AWP outcomes keep the original playhead and deadline.
+        # Ordinary streaks still replace the previous kill on every event.
+        if channel in ('awp_kill', 'awp_miss') and any(
+                info['channel'] == channel for info in self._players):
+            return
+        if channel in ('kill', 'awp_kill', 'awp_miss'):
+            self.stop_channel('kill')
+        elif channel != 'default':
+            self.stop_channel(channel)
         
         # 如果播放器数量超过限制，移除最旧的
         if len(self._players) >= self._max_players:
-            oldest_player = self._players.pop(0)
-            oldest_player['player'].stop()
-            oldest_player['player'].deleteLater()
-            oldest_player['audio_output'].deleteLater()
+            self._finish(self._players[0])
 
         # 创建新的播放器实例
         player = QMediaPlayer()
@@ -83,17 +81,11 @@ class SoundPlayer:
             timer.setSingleShot(True)
             timer.setTimerType(Qt.PreciseTimer)
 
-            def finish_clip():
-                if not player_info['finished']:
-                    player_info['finished'] = True
-                    player.stop()
-                    self._cleanup_finished_players()
-
             def start_limit(status):
                 if status == QMediaPlayer.BufferedMedia and not timer.isActive() and not player_info['finished']:
                     timer.start(max(1, round(seconds * 1000)))
 
-            timer.timeout.connect(finish_clip)
+            timer.timeout.connect(lambda: self._finish(player_info))
             player.mediaStatusChanged.connect(start_limit)
         
         # 播放音效
@@ -114,17 +106,21 @@ class SoundPlayer:
     
     def _on_media_status_changed(self, player, status):
         # 媒体状态改变时的回调
-        if status == QMediaPlayer.MediaStatus.EndOfMedia:
+        if status in (QMediaPlayer.MediaStatus.EndOfMedia, QMediaPlayer.MediaStatus.InvalidMedia):
             # 标记播放器为已完成
             for player_info in self._players:
                 if player_info['player'] == player:
                     player_info['finished'] = True
                     break
+            self._cleanup_finished_players()
     
     def _cleanup_finished_players(self):
         # 清理已完成播放的播放器
         finished_players = [p for p in self._players if p['finished']]
         for player_info in finished_players:
+            fade = player_info.pop('fade', None)
+            if fade is not None:
+                fade.stop()
             player_info['player'].deleteLater()
             player_info['audio_output'].deleteLater()
             self._players.remove(player_info)
@@ -143,10 +139,31 @@ class SoundPlayer:
                 if not player_info['finished']:
                     player_info['audio_output'].setVolume(volume / 100.0)
 
-    def stop_channel(self, channel):
-        """Stop only the handed-over effects, leaving other audio untouched."""
-        for info in self._players:
-            if info.get('channel') == channel and not info['finished']:
-                info['player'].stop()
-                info['finished'] = True
+    def _finish(self, info):
+        if info['finished']:
+            return
+        info['finished'] = True
+        info['player'].stop()
         self._cleanup_finished_players()
+
+    def stop_channel(self, channel):
+        """KillConfirm takes over the entire kill feedback group."""
+        channels = ('kill', 'awp_kill', 'awp_miss') if channel == 'kill' else (channel,)
+        for info in list(self._players):
+            if info['channel'] in channels:
+                self._finish(info)
+
+    def stop_all(self, fade_ms=0):
+        """Fade only the clips already owned by this player instance."""
+        for info in list(self._players):
+            if fade_ms <= 0:
+                self._finish(info)
+            elif 'fade' not in info:
+                output = info['audio_output']
+                fade = QPropertyAnimation(output, b'volume', info['player'])
+                fade.setDuration(fade_ms)
+                fade.setStartValue(output.volume())
+                fade.setEndValue(0.)
+                fade.finished.connect(lambda clip=info: self._finish(clip))
+                info['fade'] = fade
+                fade.start()

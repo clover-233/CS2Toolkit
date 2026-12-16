@@ -44,6 +44,13 @@ class IntegratedSoundPage(QWidget):
         self.sound_player = SoundPlayer()
         self._result_audio = ResultAudioTracker(self, self._play_result_sound)
         self._awp_kill_played = False
+        self._kill_session_map = ''
+        self._audio_phase = ''
+        self._audio_round = None
+        self._audio_timeout = QTimer(self)
+        self._audio_timeout.setSingleShot(True)
+        self._audio_timeout.setTimerType(Qt.PreciseTimer)
+        self._audio_timeout.timeout.connect(self._leave_audio_session)
         self.previous_weapon_states = {}  # 存储之前的武器状态
         self.current_pack_path = None
 
@@ -520,38 +527,80 @@ class IntegratedSoundPage(QWidget):
                 continue
             path = rule.get(prefix + 'sound')
             if isinstance(path, str) and path and os.path.isfile(path):
-                channel = 'death' if event == 'player_death' else ('awp_miss' if miss else 'kill')
+                channel = 'death' if event == 'player_death' else ('awp_miss' if miss else 'awp_kill')
                 self.sound_player.play_sound(path, rule.get(prefix + 'volume', 50), channel=channel,
                                              duration=rule.get(prefix + 'duration', 0))
                 return True
         return False
 
+    def _reset_round_audio(self, fade_ms=0):
+        self._result_audio.reset()
+        self.sound_player.stop_all(fade_ms)
+        self._awp_kill_played = False
+        self._kill_session_needs_baseline = True
+        self.round_kills = self.previous_round_kills = 0
+        self.previous_weapon_states.clear()
+        self.previous_grenade_ammo = {}
+        self.last_grenade_throw_time.clear()
+        self._last_fired_weapon = self._last_active_weapon = None
+        self._last_switch_time = 0
+        self._kill_feedback = None
+        self._last_kill_feedback = {}
+
+    def _leave_audio_session(self):
+        self._audio_timeout.stop()
+        self._kill_session_map = self._audio_phase = ''
+        self._audio_round = None
+        self._reset_round_audio()
+
+    def _accept_audio_packet(self, game_state):
+        game_map = game_state.get('map') or {}
+        name = game_map.get('name')
+        if not name or (self.config_manager and not self.config_manager.get('gsi_enabled', True)):
+            if self._kill_session_map:
+                self._leave_audio_session()
+            return False
+
+        # If the game exits without a menu packet, don't leave a long clip running.
+        self._audio_timeout.start(5000)
+        if name != self._kill_session_map:
+            self._reset_round_audio()
+            self._kill_session_map = name
+            self._audio_phase = ''
+            self._audio_round = None
+
+        phase = (game_state.get('round') or {}).get('phase')
+        number = game_map.get('round')
+        if phase == 'over' or game_map.get('phase') == 'gameover':
+            if self._audio_phase != 'over':
+                self._audio_phase = 'over'
+                # A final death can arrive in the first end-of-round packet.
+                if 'player_death' in self._result_types:
+                    self._result_audio.observe(game_state, awp=False)
+                self._reset_round_audio(fade_ms=300)
+            return False
+
+        if self._audio_phase == 'over' and phase not in ('freezetime', 'live'):
+            return False
+        # A missed "over" packet must not carry effects or delayed results forward.
+        if (self._audio_phase == 'over'
+                or (phase == 'freezetime' and self._audio_phase != 'freezetime')
+                or (number is not None and self._audio_round is not None and number != self._audio_round)):
+            self._reset_round_audio()
+        if phase:
+            self._audio_phase = phase
+        if number is not None:
+            self._audio_round = number
+        return True
+
     def process_game_state(self, game_state: dict):
         """处理游戏状态数据"""
-        if self.config_manager and not self.config_manager.get("gsi_enabled", True):
-            self._result_audio.reset()
+        if not self._accept_audio_packet(game_state):
             return
 
         self._awp_kill_played = False
-        if getattr(self, '_result_types', None):
+        if self._result_types:
             self._awp_kill_played = self._result_audio.observe(game_state, awp='awp_result' in self._result_types)
-
-        map_name = game_state.get('map', {}).get('name', '')
-        previous_map = getattr(self, '_kill_session_map', None)
-        if map_name != previous_map and (previous_map is not None or map_name):
-            self._kill_session_map = map_name
-            self.round_kills = self.previous_round_kills = 0
-            self.previous_weapon_states.clear()
-            stats = game_state.get('player', {}).get('match_stats', {})
-            self.previous_kills = stats.get('kills', 0)
-            self.previous_deaths = stats.get('deaths', 0)
-            self.previous_round_phase = game_state.get('round', {}).get('phase', '')
-            self.previous_observing_state = False
-            self.previous_observer_slot = None
-            self.previous_is_alive = game_state.get('player', {}).get('state', {}).get('health', 0) > 0
-            self._kill_session_needs_baseline = True
-        if not map_name and previous_map is not None:
-            return
 
         player = game_state.get('player', {})
         if not player:
@@ -891,6 +940,7 @@ class IntegratedSoundPage(QWidget):
 
         # 检查击杀事件（观战状态下跳过）
         if current_kills > self.previous_kills and not skip_non_death_events:
+            self.sound_player.stop_channel('awp_miss')
             # 计算连杀数（每次击杀+1）
             kill_increment = current_kills - self.previous_kills
             self.round_kills += kill_increment

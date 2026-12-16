@@ -55,7 +55,7 @@ class ResultAudioTests(unittest.TestCase):
         self.send(snapshot(5))
         self.send(snapshot(4, 2))
         self.send(snapshot(4, 2))
-        self.play.assert_called_once_with(self.kill, 70, channel='kill', duration=.8)
+        self.play.assert_called_once_with(self.kill, 70, channel='awp_kill', duration=.8)
         self.assertEqual(self.page.round_kills, 2)
         self.assertFalse(self.page._result_audio.timer.isActive())
 
@@ -64,7 +64,7 @@ class ResultAudioTests(unittest.TestCase):
         self.send(snapshot(4, state='holstered'))
         self.play.assert_not_called()
         self.send(snapshot(4, 1, state='holstered'))
-        self.play.assert_called_once_with(self.kill, 70, channel='kill', duration=.8)
+        self.play.assert_called_once_with(self.kill, 70, channel='awp_kill', duration=.8)
         self.assertFalse(self.page._result_audio.timer.isActive())
 
     def test_timeout_works_without_more_gsi_packets(self):
