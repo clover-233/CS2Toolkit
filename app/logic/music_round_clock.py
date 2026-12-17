@@ -13,7 +13,8 @@ from PySide6.QtGui import QImage
 
 from .flash_background import BufferedDesktopFrameSource
 from .game_window import GameWindowTracker
-from .music_pause_timer import TimerAnalyzer, PauseTimerDetector, pause_timer_region
+from .music_pause_timer import (TimerAnalyzer, TimerView, PauseTimerDetector,
+                                pause_timer_region, pixel_clock_view, timer_ink)
 
 MAX_CLOCK_READS = 8
 BANNER_RECHECK_SECONDS = 1
@@ -43,11 +44,7 @@ def _adaptive_clock_crop(image):
     mid, radius = w//2, round(.21*h)
     if radius < 4 or w < h:
         return None
-    sample = image.copy(mid-radius, 0, 2*radius, h).convertToFormat(QImage.Format_RGBA8888)
-    rgb = np.frombuffer(sample.constBits(), dtype=np.uint8).reshape(h, 2*radius, 4)[:, :, :3].astype(np.int16)
-    r, g, b = rgb.transpose(2, 0, 1)
-    white = (rgb.min(axis=2) >= 150) & (rgb.max(axis=2)-rgb.min(axis=2) <= 85)
-    red = (r >= 115) & (r-g >= 65) & (r-b >= 50)
+    red, white = timer_ink(image.copy(mid-radius, 0, 2*radius, h))
     density = (red | white).mean(axis=1)
     rows = np.flatnonzero((density > .08) & (density < .90))
     for run in np.split(rows, np.flatnonzero(np.diff(rows) > 2)+1):
@@ -57,15 +54,22 @@ def _adaptive_clock_crop(image):
         size = end-top
         if not .085*h <= size <= .265*h:
             continue
-        half = max(round(h*.33),round(size*2.1))
+        half = max(round(h*.33), round(size*2.1))
         margin = round(size*.48)
-        y = max(0,top-margin)
-        return image.copy(mid-half, y, 2*half, min(h,end+margin)-y)
+        y = max(0, top-margin)
+        return image.copy(mid-half, y, 2*half, min(h, end+margin)-y)
     return None
 
 
-def read_round_clock(reader, panel, geometry):
-    """Try the original crop first, then at most one retry on the same frame."""
+def read_round_clock(reader, panel, geometry, view=None):
+    """Use an exact pixel-clock match or at most two OCR reads on one frame."""
+    if view is None:
+        view = pixel_clock_view(panel)
+    if view is not None and view.pixel_seconds is not None:
+        minutes, seconds = divmod(view.pixel_seconds, 60)
+        return f'{minutes}:{seconds:02}', 'pixel'
+    if reader is None:
+        return '', 'ocr_unavailable'
     px, py, _, _ = pause_timer_region(geometry)
     x, y, w, h = round_clock_region(geometry)
     text = reader.read(panel.copy(x-px, y-py, w, h))
@@ -87,6 +91,10 @@ def is_pause_banner(text):
     compact = re.sub(r'\s+', '', str(text)).lower().replace('：', ':')
     if _PAUSE_BANNER_REJECT.search(compact):
         return False
+    # Some servers show "暂停时间剩余35秒，输入.un解除暂停". Small
+    # fonts can lose 剩 and the dot or render 暂/入 as 皙/人.
+    if re.fullmatch(r'[暂皙]停时间[剩剰刂]?余\d{1,3}秒[，,]?输[入人][.。]?un解除[暂皙]停', compact):
+        return True
     # At small HUD sizes OCR can read the team and "暂停还" while losing
     # "剩" or the digits. That active-team banner is already unambiguous;
     # requiring an exact remaining-time sentence discarded real timeouts.
@@ -526,7 +534,7 @@ class RoundClockMonitor(QObject):
                         source.close()
                         source = None
                     self._status('本回合已同步，停止读取画面')
-                elif (attempts >= MAX_CLOCK_READS or reader_unavailable) and not pause_active:
+                elif attempts >= MAX_CLOCK_READS and not pause_active:
                     if source is not None:
                         source.close()
                         source = None
@@ -537,15 +545,17 @@ class RoundClockMonitor(QObject):
                         if source is None:
                             source = self.source_factory()
                         observed_at = time.monotonic()
-                        clock_read = active and attempts < MAX_CLOCK_READS and not reader_unavailable
+                        clock_read = active and attempts < MAX_CLOCK_READS
                         timer_frame = source.grab(pause_timer_region(geometry)) if clock_read or pause_active else None
                         frame_valid = timer_frame is not None and not timer_frame.isNull()
                         if tracker.user32.GetForegroundWindow() == hwnd:
                             if pause_active:
                                 view = timer_analyzer.analyze(timer_frame)
                                 clock_seconds = None
-                                if (timer_detector.needs_clock_verification(view, observed_at)
-                                        and now >= next_clock_verify and not reader_unavailable):
+                                verify_clock = timer_detector.needs_clock_verification(view, observed_at)
+                                if verify_clock and view.pixel_seconds is not None:
+                                    clock_seconds = view.pixel_seconds
+                                elif verify_clock and now >= next_clock_verify and not reader_unavailable:
                                     next_clock_verify = now+1
                                     try:
                                         if reader is None:
@@ -621,9 +631,12 @@ class RoundClockMonitor(QObject):
                             if clock_read and frame_valid:
                                 attempts += 1
                                 try:
-                                    if reader is None:
+                                    if not pause_active:
+                                        view = pixel_clock_view(timer_frame) or TimerView()
+                                    if view.pixel_seconds is None and reader is None and not reader_unavailable:
                                         reader = self.reader_factory()
-                                    text, crop_method = read_round_clock(reader, timer_frame, geometry)
+                                    text, crop_method = read_round_clock(
+                                        None if reader_unavailable else reader, timer_frame, geometry, view)
                                 except Exception:
                                     # Missing OCR must not disable pause detection.
                                     reader_unavailable = True

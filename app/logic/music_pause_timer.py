@@ -19,6 +19,87 @@ class TimerView:
     pattern: object = None
     layout_changed: bool = False
     clock_image: object = None
+    pixel_seconds: int = None
+
+
+# Seven rows of five bits. The slashed zero in some custom HUD fonts is
+# routinely dropped or read as a letter by Windows OCR.
+_DIGITS = np.array([
+    [14, 17, 19, 21, 25, 17, 14],
+    [4, 12, 4, 4, 4, 4, 31],
+    [14, 17, 1, 6, 8, 17, 31],
+    [14, 17, 1, 6, 1, 17, 14],
+    [3, 5, 9, 17, 31, 1, 1],
+    [31, 16, 30, 1, 1, 17, 14],
+    [6, 8, 16, 30, 17, 17, 14],
+    [31, 17, 1, 2, 4, 4, 4],
+    [14, 17, 17, 14, 17, 17, 14],
+    [14, 17, 17, 15, 1, 2, 12],
+])
+_GLYPHS = (_DIGITS[:, :, None] & [16, 8, 4, 2, 1]) != 0
+
+
+def _runs(bits):
+    borders = np.diff(np.pad(bits.astype(np.int8), 1))
+    return list(zip(np.flatnonzero(borders == 1), np.flatnonzero(borders == -1)))
+
+
+def _pixel_digits(line):
+    h, w = line.shape
+    spans = _runs(line.any(axis=0))
+    if len(spans) not in (4, 5):
+        return None
+    if abs(spans[0][0]+spans[-1][1]-w) > h*.48:
+        return None
+    left, right = spans.pop(-3)
+    dots = _runs(line[:, left:right].any(axis=1))
+    if right-left > h*.30 or len(dots) != 2 or any(b-a < h*.09 for a, b in dots):
+        return None
+    # Sample cell centres and a second grid for unevenly scaled pixel rows.
+    ys = np.stack(((np.arange(7)+.5)/7, [.03, .19, .32, .5, .62, .75, .95]))
+    ys = (ys*h).astype(int)
+    digits = []
+    for left, right in spans:
+        if not .52*h <= right-left <= .91*h:
+            return None
+        xs = left+((np.arange(5)+.5)*(right-left)/5).astype(int)
+        samples = line[ys[:, :, None], xs]
+        errors = (samples[:, None] != _GLYPHS).sum(axis=(2, 3)).min(axis=0)
+        best = int(errors.argmin())
+        if errors[best] > 3 or np.count_nonzero(errors == errors[best]) != 1:
+            return None
+        digits.append(best)
+    minutes = digits[0] if len(digits) == 3 else digits[0]*10+digits[1]
+    if minutes < 60 and digits[-2] < 6:
+        return minutes*60 + digits[-2]*10 + digits[-1]
+    return None
+
+
+def timer_ink(image):
+    rgba = image.convertToFormat(QImage.Format_RGBA8888)
+    rgb = np.frombuffer(rgba.constBits(), dtype=np.uint8).reshape(rgba.height(), rgba.width(), 4)[:, :, :3].astype(np.int16)
+    r, g, b = rgb.transpose(2, 0, 1)
+    white = (rgb.min(axis=2) >= 150) & (rgb.max(axis=2)-rgb.min(axis=2) <= 85)
+    red = (r >= 115) & (r-g >= 65) & (r-b >= 50)
+    return red, white
+
+
+def pixel_clock_view(image):
+    """Search only the centre of the timer panel, including lowered HUDs."""
+    if image is None or image.isNull():
+        return None
+    h, mid = image.height(), image.width()//2
+    radius = min(mid, round(h*.39))
+    if radius < 10:
+        return None
+    red, white = timer_ink(image.copy(mid-radius, 0, 2*radius, h))
+    for mask, colored in ((white, False), (red, True)):
+        for top, end in _runs(mask.any(axis=1)):
+            if max(10, .10*h) <= end-top <= .27*h and top < .65*h:
+                seconds = _pixel_digits(mask[top:end])
+                if seconds is not None:
+                    return TimerView('clock', colored, seconds, pixel_seconds=seconds)
+    return None
 
 
 def _components(mask):
@@ -84,13 +165,14 @@ class TimerAnalyzer:
         if changed:
             self.box = None
         self.size = image.width(), image.height()
+        pixel = pixel_clock_view(image)
+        if pixel is not None:
+            pixel.layout_changed = changed
+            return pixel
         # Preserve aspect ratio; fixed minimum screen-pixel crops distorted
         # small HUD glyphs at 720x480 and with small hud_scaling values.
         w = max(8, round(image.width()*96/image.height()))
-        sample = image.scaled(w, 96, Qt.IgnoreAspectRatio, Qt.FastTransformation).convertToFormat(QImage.Format_RGBA8888)
-        rgb = np.frombuffer(sample.constBits(), dtype=np.uint8).reshape(96, w, 4)[:, :, :3].astype(np.int16)
-        red = (rgb[:, :, 0] >= 115) & (rgb[:, :, 0]-rgb[:, :, 1] >= 65) & (rgb[:, :, 0]-rgb[:, :, 2] >= 50)
-        white = (rgb.min(axis=2) >= 150) & (rgb.max(axis=2)-rgb.min(axis=2) <= 85)
+        red, white = timer_ink(image.scaled(w, 96, Qt.IgnoreAspectRatio, Qt.FastTransformation))
         # The timer is the first HUD row. The old 10%-high search could pick
         # stationary red scores, names or equipment below a moving white clock.
         for mask in (red, white):
@@ -151,6 +233,8 @@ class TimerAnalyzer:
 def same_timer(a, b):
     if a is None or b is None:
         return False
+    if isinstance(a, int) or isinstance(b, int):
+        return isinstance(a, int) and isinstance(b, int) and a == b
     return bool(np.abs(a-b).sum()/max(1, np.maximum(a, b).sum()) < .065)
 
 
