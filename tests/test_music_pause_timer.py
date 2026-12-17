@@ -36,6 +36,49 @@ def timer_frame(text='1:26', resolution=(1440, 900), scale=1, red=True, bars=Fal
 
 
 class PauseTimerTests(unittest.TestCase):
+    @staticmethod
+    def lowered(text='0:03', bars=False, red=True, dy=41, resolution=(1440, 900)):
+        hud = timer_frame(text, resolution, bars=bars, red=red)
+        panel = QImage(hud.size(), QImage.Format_RGB32)
+        panel.fill(Qt.black)
+        p = QPainter(panel)
+        p.drawImage(0, dy, hud)
+        # Red avatar outline at the same height as the clock.
+        p.fillRect(round(hud.width()*.23), dy, 3, hud.height()-dy, QColor('#ff1010'))
+        p.end()
+        return panel
+
+    def test_lowered_bars_and_clock_survive_safe_zone_adjustments(self):
+        for size in ((1280, 800), (1440, 900), (1920, 1080)):
+            for offset in (.024, .033, .045, .05):
+                for bars in (True, False):
+                    with self.subTest(size=size, offset=offset, bars=bars):
+                        image = self.lowered(bars=bars, dy=round(size[1]*offset), resolution=size)
+                        view = TimerAnalyzer().analyze(image)
+                        self.assertEqual(view.kind, 'bars' if bars else 'clock')
+                        self.assertTrue(view.red)
+
+    def test_lowered_pause_resumes_on_clock_motion_not_hidden_frame(self):
+        analyzer, detector = TimerAnalyzer(), PauseTimerDetector()
+        bars = analyzer.analyze(self.lowered(bars=True))
+        detector.observe(bars, 0)
+        self.assertTrue(detector.observe(bars, .5))
+        self.assertIsNone(detector.observe(analyzer.analyze(QImage()), 1))
+        for now in (1.5, 2):
+            self.assertIsNone(detector.observe(analyzer.analyze(self.lowered('0:03')), now))
+        self.assertIsNone(detector.observe(analyzer.analyze(self.lowered('0:02')), 2.5))
+        self.assertIs(detector.observe(analyzer.analyze(self.lowered('0:02')), 3), False)
+
+    def test_lowered_clock_rejects_score_and_is_checked_if_static(self):
+        for text in ('5 8', '10 : 10', '11', '0 03'):
+            self.assertEqual(TimerAnalyzer().analyze(self.lowered(text)).kind, 'unknown', text)
+        detector = PauseTimerDetector()
+        view = TimerAnalyzer().analyze(self.lowered())
+        detector.observe(view, 0)
+        self.assertTrue(detector.needs_clock_verification(view, 3))
+        self.assertIsNone(detector.observe(view, 3, 3))
+        self.assertTrue(detector.observe(view, 4, 3))
+
     def test_small_pause_mark_shift_replaces_empty_cached_crop(self):
         for initial_y, shifted_y in ((5, 12), (12, 5)):
             with self.subTest(initial_y=initial_y, shifted_y=shifted_y):

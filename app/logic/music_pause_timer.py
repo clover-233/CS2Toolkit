@@ -20,6 +20,7 @@ class TimerView:
     layout_changed: bool = False
     clock_image: object = None
     pixel_seconds: int = None
+    row_y: int = None
 
 
 # Seven rows of five bits. The slashed zero in some custom HUD fonts is
@@ -98,7 +99,7 @@ def pixel_clock_view(image):
             if max(10, .10*h) <= end-top <= .27*h and top < .65*h:
                 seconds = _pixel_digits(mask[top:end])
                 if seconds is not None:
-                    return TimerView('clock', colored, seconds, pixel_seconds=seconds)
+                    return TimerView('clock', colored, seconds, pixel_seconds=seconds, row_y=int(top))
     return None
 
 
@@ -142,6 +143,20 @@ class TimerAnalyzer:
             and abs((a[0]+b[2])/2-width/2) <= width*.15)
 
     @staticmethod
+    def _lowered_clock(line):
+        # Below the normal timer row, accept only centred M:SS with an
+        # isolated two-dot colon. A wide score or pair of names is not enough.
+        h, w = line.shape
+        spans = _runs(line.any(axis=0))
+        if len(spans) != 4 or abs(spans[0][0]+spans[-1][1]-w) > h*.5:
+            return False
+        left, right = spans.pop(1)
+        dots = _runs(line[:, left:right].any(axis=1))
+        return (right-left <= h*.35 and len(dots) == 2
+                and all(.07*h <= end-start <= .45*h for start, end in dots)
+                and all(.2*h <= b-a <= .95*h for a, b in spans))
+
+    @staticmethod
     def _clock(mask):
         parts = _components(mask)
         if not parts:
@@ -173,14 +188,32 @@ class TimerAnalyzer:
         # small HUD glyphs at 720x480 and with small hud_scaling values.
         w = max(8, round(image.width()*96/image.height()))
         red, white = timer_ink(image.scaled(w, 96, Qt.IgnoreAspectRatio, Qt.FastTransformation))
-        # The timer is the first HUD row. The old 10%-high search could pick
-        # stationary red scores, names or equipment below a moving white clock.
+        # Retain the original top-row search. In the lower part of the safe
+        # zone exclude portraits and require a stricter timer or bar shape.
+        candidates = []
+        mid, radius = w//2, min(w//2, 37)
+        for mask, colored in ((red, True), (white, False)):
+            centre = mask[:88, mid-radius:mid+radius]
+            for top, bottom in _runs(centre.any(axis=1)):
+                top, bottom = int(top), int(bottom)
+                if bottom <= 35 or top > 62 or not 6 <= bottom-top <= 26:
+                    continue
+                line = centre[top:bottom]
+                if colored and self._bars(line):
+                    label = 'bars'
+                elif self._lowered_clock(line):
+                    label = 'clock'
+                else:
+                    continue
+                margin = max(1, round((bottom-top)*.20))
+                box = (mid-radius, top-margin, mid+radius, bottom+margin)
+                candidates.append((top, box, colored, label))
+        lowered = bool(candidates)
         for mask in (red, white):
             mask[:, :round(w*.16)] = False
             mask[:, round(w*.84):] = False
-            mask[35:] = False
-        candidates = []
         for mask, colored in ((red, True), (white, False)):
+            mask = mask[:35]
             if mask.mean() > .35:
                 continue
             rows = np.flatnonzero(mask.sum(axis=1))
@@ -189,7 +222,7 @@ class TimerAnalyzer:
             runs = np.split(rows, np.flatnonzero(np.diff(rows) > 3)+1)
             for run in runs:
                 top, bottom = int(run[0]), int(run[-1])+1
-                if not 5 <= bottom-top <= 65:
+                if not 5 <= bottom-top <= 35 or (lowered and bottom == 35):
                     continue
                 line = mask[top:bottom]
                 ys, xs = np.nonzero(line)
@@ -198,13 +231,13 @@ class TimerAnalyzer:
                 label = 'bars' if colored and self._bars(line) else 'clock' if self._clock(line) else 'unknown'
                 if label != 'unknown':
                     margin = max(1, round((bottom-top)*.20))
-                    box = (round(w*.12), max(0, top-margin), round(w*.88), min(96, bottom+margin))
+                    box = (round(w*.12), max(0, top-margin), round(w*.88), min(35, bottom+margin))
                     candidates.append((top, box, colored, label))
         if not candidates:
             return TimerView(layout_changed=changed)
         # Select by HUD position, never by red colour alone.
-        _, chosen, is_red, kind = min(candidates, key=lambda item: item[0])
-        if self.box is None or abs(self.box[1]-chosen[1]) > 8 or abs(self.box[3]-chosen[3]) > 8:
+        row, chosen, is_red, kind = min(candidates, key=lambda item: item[0])
+        if self.box is None or self.box[0] != chosen[0] or abs(self.box[1]-chosen[1]) > 8 or abs(self.box[3]-chosen[3]) > 8:
             changed |= self.box is not None
             self.box = chosen
         left, top, right, bottom = self.box
@@ -227,7 +260,8 @@ class TimerAnalyzer:
         glyph = glyph.scaled(64, 24, Qt.IgnoreAspectRatio, Qt.SmoothTransformation)
         # QImage grayscale rows may be padded; width 64 is naturally aligned.
         pattern = np.frombuffer(glyph.constBits(), dtype=np.uint8).reshape(24, 64).copy().astype(np.float32)/255
-        return TimerView(kind, is_red, pattern, bool(changed), clock_image)
+        return TimerView(kind, is_red, pattern, bool(changed), clock_image,
+                         row_y=round(row*image.height()/96))
 
 
 def same_timer(a, b):

@@ -446,6 +446,38 @@ class HudPauseMusicTests(unittest.TestCase):
 
 
 class PauseWorkerTests(unittest.TestCase):
+    def test_freeze_pause_banner_can_shift_without_a_second_capture(self):
+        geometry = (0, 0, 1440, 900)
+        timer = pause_timer_region(geometry)
+        tracker = SimpleNamespace(find=lambda: 42, client_geometry=lambda hwnd: geometry,
+            user32=SimpleNamespace(GetForegroundWindow=lambda: 42))
+        scene = QImage(1440, 900, QImage.Format_RGB32)
+        scene.fill(QColor('#807060'))
+        p = QPainter(scene)
+        p.drawImage(495, 572, banner())
+        p.end()
+        captures, detections = [], []
+        def grab(region):
+            if region == timer:
+                return timer_frame(red=False)
+            captures.append(region)
+            return scene.copy(*region)
+        source = SimpleNamespace(grab=grab, close=lambda: None)
+        reader = SimpleNamespace(read=lambda image: 'T TIMEOUT 0:35', close=lambda: None)
+        monitor = RoundClockMonitor(source_factory=lambda: source, tracker_factory=lambda: tracker,
+                                    pause_reader_factory=lambda: reader)
+        monitor.pause_sampled.connect(lambda k, d, t: detections.append(d))
+        key = ('de_mirage', 1)
+        monitor.set_context(key, False, time.monotonic())
+        monitor.set_pause_context(key, True, time.monotonic(), live_round=False)
+        monitor.start()
+        try:
+            base.pump(700)
+            self.assertEqual(detections, [True])
+            self.assertEqual(len(captures), 1)
+        finally:
+            self.assertTrue(monitor.stop())
+
     def test_stationary_red_region_requires_two_valid_equal_numeric_reads(self):
         for text, expected in (('10 10', False), ('1:26', True)):
             with self.subTest(text=text):

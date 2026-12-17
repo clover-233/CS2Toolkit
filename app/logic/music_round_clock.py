@@ -86,6 +86,37 @@ def pause_banner_region(geometry):
     return x+(width-size)//2, y+round(height*.69), size, max(32, round(height*.06))
 
 
+def pause_banner_samples(source, geometry, freeze):
+    """Keep the normal line first. Only search neighbouring rows in freeze time."""
+    x, y, w, h = pause_banner_region(geometry)
+    pad = round(geometry[3]*.06) if freeze else 0
+    frame = source.grab((x, y-pad, w, h+2*pad))
+    if frame is None or frame.isNull():
+        return
+    if not pad or frame.height() != h+2*pad:
+        yield 'fixed', frame
+        return
+    yield 'fixed', frame.copy(0, pad, w, h)
+    # One additional OCR candidate at most, from the same capture. Require
+    # a centred, high-contrast row, never infer a pause from its shape.
+    sample = frame.scaled(200, 96, Qt.IgnoreAspectRatio, Qt.FastTransformation)
+    _, white = timer_ink(sample)
+    counts = white[:, 50:150].sum(axis=1)
+    rows = np.flatnonzero((counts >= 6) & (counts <= 75))
+    candidates = []
+    for run in np.split(rows, np.flatnonzero(np.diff(rows) > 2)+1):
+        if not len(run) or not 4 <= run[-1]-run[0]+1 <= 17:
+            continue
+        centre = (int(run[-1])+int(run[0]))/2
+        if abs(centre-48) < 10:
+            continue
+        if white[run, 80:120].sum() >= 12:
+            candidates.append((counts[run].sum(), centre))
+    if candidates:
+        offset = round(max(candidates)[1]*frame.height()/96-h/2)
+        yield 'adjusted', frame.copy(0, max(0, min(2*pad, offset)), w, h)
+
+
 def is_pause_banner(text):
     """Only the active-pause banner, not vote requests or menu commands."""
     compact = re.sub(r'\s+', '', str(text)).lower().replace('：', ':')
@@ -457,6 +488,7 @@ class RoundClockMonitor(QObject):
             next_clock_verify = 0
             clock_ocr_valid = None
             banner_text_seen = banner_pause_word = banner_clock = False
+            banner_scan = 'idle'
             pause_ocr_error = None
             while not self._stop.is_set():
                 now = time.monotonic()
@@ -480,6 +512,7 @@ class RoundClockMonitor(QObject):
                         next_clock_verify = 0
                         clock_ocr_valid = None
                         banner_text_seen = banner_pause_word = banner_clock = False
+                        banner_scan = 'idle'
                         self._next_pause_status = 0
                         key = current
                         was_foreground = False
@@ -584,21 +617,27 @@ class RoundClockMonitor(QObject):
                                         and (not pause_reader_unavailable or resume_checks is not None)):
                                     visible_pause = False
                                     if not pause_reader_unavailable:
-                                        banner_frame = source.grab(pause_banner_region(geometry))
                                         banner_text_seen = banner_pause_word = banner_clock = False
-                                        if pause_banner_candidate(banner_frame) is True:
+                                        banner_scan = 'no_candidate'
+                                        for region, banner_frame in pause_banner_samples(source, geometry, not pause_context[3]):
+                                            if pause_banner_candidate(banner_frame) is not True:
+                                                continue
+                                            banner_scan = region
                                             try:
                                                 if pause_reader is None:
                                                     pause_reader = self.pause_reader_factory()
                                                 text = pause_reader.read(banner_frame)
                                                 compact = re.sub(r'\s+', '', text).lower().replace('：', ':')
-                                                banner_text_seen = bool(compact)
-                                                banner_pause_word = '暂停' in compact or 'timeout' in compact or 'paused' in compact
-                                                banner_clock = bool(re.search(r'\d{1,2}:[0-5]\d', compact))
+                                                banner_text_seen |= bool(compact)
+                                                banner_pause_word |= '暂停' in compact or 'timeout' in compact or 'paused' in compact
+                                                banner_clock |= bool(re.search(r'\d{1,2}:[0-5]\d', compact))
                                                 visible_pause = is_pause_banner(text)
+                                                if visible_pause or _PAUSE_BANNER_REJECT.search(compact):
+                                                    break
                                             except Exception as error:
                                                 pause_reader_unavailable = True
                                                 pause_ocr_error = type(error).__name__
+                                                break
                                     next_banner = time.monotonic() + (
                                         RESUME_RECHECK_SECONDS if resume_checks is not None else BANNER_RECHECK_SECONDS)
                                     if visible_pause:
@@ -617,6 +656,8 @@ class RoundClockMonitor(QObject):
                                 if time.monotonic() >= self._next_pause_status:
                                     self._pause_status('timer_sample', window_size=list(geometry[2:]),
                                         timer_kind=view.kind, red=view.red,
+                                        timer_row_y=view.row_y, pixel_seconds=view.pixel_seconds,
+                                        banner_scan=banner_scan,
                                         paused=timer_detector.paused or resume_checks is not None,
                                         resume_pending=resume_checks is not None,
                                         layout_changed=view.layout_changed,
