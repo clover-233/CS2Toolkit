@@ -33,6 +33,49 @@ def parse_clock(text):
     return int(match[1]) * 60 + int(match[2]) if match else None
 
 
+def _adaptive_clock_crop(image):
+    """Locate the first timer-sized line within the top-centre HUD capture."""
+    if image is None or image.isNull():
+        return None
+    h, w = image.height(), image.width()
+    # Search the narrow centre to avoid portraits. Keep a wider, full-colour
+    # line for OCR so that the leading minute and antialiased strokes survive.
+    mid, radius = w//2, round(.21*h)
+    if radius < 4 or w < h:
+        return None
+    sample = image.copy(mid-radius, 0, 2*radius, h).convertToFormat(QImage.Format_RGBA8888)
+    rgb = np.frombuffer(sample.constBits(), dtype=np.uint8).reshape(h, 2*radius, 4)[:, :, :3].astype(np.int16)
+    r, g, b = rgb.transpose(2, 0, 1)
+    white = (rgb.min(axis=2) >= 150) & (rgb.max(axis=2)-rgb.min(axis=2) <= 85)
+    red = (r >= 115) & (r-g >= 65) & (r-b >= 50)
+    density = (red | white).mean(axis=1)
+    rows = np.flatnonzero((density > .08) & (density < .90))
+    for run in np.split(rows, np.flatnonzero(np.diff(rows) > 2)+1):
+        if not len(run):
+            continue
+        top, end = int(run[0]), int(run[-1])+1
+        size = end-top
+        if not .085*h <= size <= .265*h:
+            continue
+        half = max(round(h*.33),round(size*2.1))
+        margin = round(size*.48)
+        y = max(0,top-margin)
+        return image.copy(mid-half, y, 2*half, min(h,end+margin)-y)
+    return None
+
+
+def read_round_clock(reader, panel, geometry):
+    """Try the original crop first, then at most one retry on the same frame."""
+    px, py, _, _ = pause_timer_region(geometry)
+    x, y, w, h = round_clock_region(geometry)
+    text = reader.read(panel.copy(x-px, y-py, w, h))
+    if parse_clock(text) is None:
+        retry = _adaptive_clock_crop(panel)
+        if retry is not None:
+            return reader.read(retry), 'adaptive'
+    return text, 'fixed'
+
+
 def pause_banner_region(geometry):
     x, y, width, height = geometry
     size = min(width, max(240, round(height*.50)))
@@ -495,11 +538,10 @@ class RoundClockMonitor(QObject):
                             source = self.source_factory()
                         observed_at = time.monotonic()
                         clock_read = active and attempts < MAX_CLOCK_READS and not reader_unavailable
-                        frame = source.grab(round_clock_region(geometry)) if clock_read else None
-                        frame_valid = frame is not None and not frame.isNull()
+                        timer_frame = source.grab(pause_timer_region(geometry)) if clock_read or pause_active else None
+                        frame_valid = timer_frame is not None and not timer_frame.isNull()
                         if tracker.user32.GetForegroundWindow() == hwnd:
                             if pause_active:
-                                timer_frame = source.grab(pause_timer_region(geometry))
                                 view = timer_analyzer.analyze(timer_frame)
                                 clock_seconds = None
                                 if (timer_detector.needs_clock_verification(view, observed_at)
@@ -581,7 +623,7 @@ class RoundClockMonitor(QObject):
                                 try:
                                     if reader is None:
                                         reader = self.reader_factory()
-                                    text = reader.read(frame)
+                                    text, crop_method = read_round_clock(reader, timer_frame, geometry)
                                 except Exception:
                                     # Missing OCR must not disable pause detection.
                                     reader_unavailable = True
@@ -590,6 +632,7 @@ class RoundClockMonitor(QObject):
                                     if tracker.user32.GetForegroundWindow() == hwnd:
                                         value = readings.observe(text, observed_at)
                                         self.clock_diagnostic.emit({'attempt': attempts,
+                                            'crop_method': crop_method,
                                             'text': re.sub(r'[^0-9:：\s]', '?', text)[:24],
                                             'parsed_seconds': parse_clock(text), 'accepted_seconds': value,
                                             'window_size': list(geometry[2:]),

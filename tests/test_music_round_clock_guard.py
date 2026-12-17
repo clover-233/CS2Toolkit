@@ -92,4 +92,29 @@ class HudRecheckControllerTests(unittest.TestCase):
         self.controller.process_gsi(packet(countdown=10))
         self.assertFalse(self.contexts[-1][0][1])
 
+    def test_clock_diagnostic_distinguishes_missing_track_from_unreadable_hud(self):
+        for count in (0, 1):
+            if count:
+                self.assign('round_ten_seconds', protected=False)
+            self.controller._on_clock_diagnostic({'attempt': 1, 'parsed_seconds': None})
+            event, data = self.events[-1]
+            self.assertEqual(event, 'music_round_clock_read')
+            self.assertEqual(data['round_ten_clip_count'], count)
+            self.assertIsNone(data['parsed_seconds'])
+
+    def test_competitive_hud_recheck_starts_configured_track_once(self):
+        self.assign('round_ten_seconds', protected=False)
+        c = self.controller
+        c.process_gsi(packet(mode='competitive'))
+        key = (c.engine.map_name, c.engine.round_number)
+        c._on_round_clock(key, 114, self.now)
+        for elapsed in range(1, 115):
+            self.now = 100. + elapsed
+            c.process_gsi(packet(mode='competitive'))
+            if elapsed == 101:
+                self.assertTrue(self.contexts[-1][0][1])
+                c._on_round_clock(key, 13, self.now)
+            plays = [x for _, x in self.player.calls if x['name'] == 'round_ten_seconds']
+            self.assertEqual(len(plays), int(elapsed >= 104))
+
 if __name__=='__main__':unittest.main()

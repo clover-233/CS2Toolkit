@@ -116,7 +116,7 @@ class MusicBoxController(QObject):
             self.clock_monitor.game_visibility_changed.connect(self._on_game_visibility)
         self.clock_monitor.status_changed.connect(lambda text: self.diagnostic.emit('music_round_clock_status', {'status': text}))
         if hasattr(self.clock_monitor, 'clock_diagnostic'):
-            self.clock_monitor.clock_diagnostic.connect(lambda details: self.diagnostic.emit('music_round_clock_read', details))
+            self.clock_monitor.clock_diagnostic.connect(self._on_clock_diagnostic)
         self.save_timer = QTimer(self)
         self.save_timer.setSingleShot(True)
         self.save_timer.timeout.connect(self._save)
@@ -282,6 +282,11 @@ class MusicBoxController(QObject):
             self.visual_monitor.stop()
             self.clock_monitor.stop()
         self._update_clock_context()
+
+    def _on_clock_diagnostic(self, details):
+        tracks = self.kit['tracks'] if self.kit else {}
+        self.diagnostic.emit('music_round_clock_read', {
+            **details, 'round_ten_clip_count': len(tracks.get('round_ten_seconds', []))})
 
     def _update_clock_context(self):
         key = self.engine.map_name, self.engine.round_number
