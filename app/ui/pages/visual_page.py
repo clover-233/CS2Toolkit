@@ -155,6 +155,25 @@ class VisualConfigDialog(MessageBoxBase):
             self.viewLayout.addWidget(self.flash_collection_summary)
             self._refresh_flash_collection_summary()
 
+            views = QHBoxLayout()
+            for name, label in (('teammate', '观战队友'), ('demo', 'Demo 回放')):
+                key = f'flash_{name}_enabled'
+                switch = SwitchButton(self)
+                switch.setOnText('开')
+                switch.setOffText('关')
+                switch.setAccessibleName(label)
+                switch.setChecked(self.visual_config.get(key, False))
+                switch.checkedChanged.connect(lambda checked, k=key: self._set_flash_view(k, checked))
+                setattr(self, f'flash_{name}_switch', switch)
+                views.addWidget(BodyLabel(label, self))
+                views.addWidget(switch)
+                if name == 'teammate':
+                    views.addStretch()
+            self.viewLayout.addLayout(views)
+            hint = BodyLabel('仅跟随当前视角。GOTV 与 Demo 共用开关。', self)
+            hint.setWordWrap(True)
+            self.viewLayout.addWidget(hint)
+
             background_layout = QHBoxLayout()
             background_layout.addWidget(BodyLabel("半透明图片显示原画面:"))
             self.flash_background_switch = SwitchButton(self)
@@ -312,6 +331,10 @@ class VisualConfigDialog(MessageBoxBase):
         bridge = getattr(self.config_manager, 'browser_bridge', None)
         if bridge is not None:
             bridge.install(self)
+
+    def _set_flash_view(self, key, checked):
+        self.visual_config[key] = bool(checked)
+        self.config_manager.set('visual', self.visual_config)
 
     def _on_flash_background_changed(self, checked):
         self.visual_config['flash_freeze_background_enabled'] = checked
@@ -1214,6 +1237,8 @@ class VisualPage(ScrollArea):
         self.visual_config = _web_only_targets(self.config_manager, self.config_manager.get('visual', {
             'visual_master_enabled': True,
             'flash_enabled': False,
+            'flash_teammate_enabled': False,
+            'flash_demo_enabled': False,
             'flash_path': '',
             'flash_scale_mode': 'stretch',
             'flash_freeze_background_enabled': True,

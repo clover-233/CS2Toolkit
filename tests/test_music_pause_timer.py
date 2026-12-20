@@ -18,6 +18,7 @@ if Path('C:/Windows/Fonts/arial.ttf').is_file():
 def timer_frame(text='1:26', resolution=(1440, 900), scale=1, red=True, bars=False):
     width, height = resolution
     _, _, w, h = pause_timer_region((0, 0, width, height))
+    h = round(height*.10)  # One analysis band; the worker captures two overlapping bands.
     image = QImage(w, h, QImage.Format_RGB32)
     image.fill(QColor('#151515'))
     painter = QPainter(image)
@@ -57,6 +58,10 @@ class PauseTimerTests(unittest.TestCase):
                         view = TimerAnalyzer().analyze(image)
                         self.assertEqual(view.kind, 'bars' if bars else 'clock')
                         self.assertTrue(view.red)
+
+    def test_pause_bars_at_extreme_safe_zone_480(self):
+        image = self.lowered(bars=True, dy=35, resolution=(640, 480))
+        self.assertEqual(TimerAnalyzer().analyze(image).kind, 'bars')
 
     def test_lowered_pause_resumes_on_clock_motion_not_hidden_frame(self):
         analyzer, detector = TimerAnalyzer(), PauseTimerDetector()
@@ -101,7 +106,7 @@ class PauseTimerTests(unittest.TestCase):
                    (1920, 1080), (3440, 1440), (3840, 2160))
 
     def test_relative_region_respects_client_origin_and_low_resolutions(self):
-        self.assertEqual(pause_timer_region((100, 200, 720, 480)), (417, 200, 86, 48))
+        self.assertEqual(pause_timer_region((100, 200, 720, 480)), (417, 200, 86, 72))
         for width, height in self.RESOLUTIONS:
             x, y, w, h = pause_timer_region((0, 0, width, height))
             self.assertAlmostEqual((x+w/2)/width, .5, delta=.001)

@@ -3,6 +3,7 @@ from PySide6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QLabel, QListWi
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QPixmap, QIcon
 from qfluentwidgets import StrongBodyLabel, BodyLabel, PushButton
+from ..logic.kill_feedback import kill_master_volume, kill_sound_volume
 
 
 REALTIME_EVENT_ITEMS = (
@@ -148,6 +149,8 @@ class EventConfigWidget(QWidget):
         self.result_options = {}
         self.event_enabled = True
         self.is_advanced = False
+        self._basic_volume = 50
+        self._setting_volume = False
         self.sounds_1_5 = []
 
         layout = QHBoxLayout(self)
@@ -232,7 +235,7 @@ class EventConfigWidget(QWidget):
         self.volume_slider.valueChanged.connect(self._on_volume_changed)
         
         self.volume_label = BodyLabel("50%")
-        self.volume_label.setFixedWidth(30)
+        self.volume_label.setFixedWidth(40)
 
         self.delete_btn = ToolButton(FluentIcon.DELETE)
         self.delete_btn.clicked.connect(self._handle_delete)
@@ -274,11 +277,23 @@ class EventConfigWidget(QWidget):
                 self.on_change()
     
     def _on_volume_changed(self, value):
-        # 当音量滑块值改变时更新显示
-        self.volume_label.setText(f"{value}%")
-        self.volume_slider.setToolTip(f"音量: {value}%")
-        if self.on_change:
+        self._refresh_volume_label(value)
+        if self.on_change and not self._setting_volume:
             self.on_change()
+
+    def _set_volume(self, value):
+        # Fluent's slider also uses valueChanged to position its own handle.
+        self._setting_volume = True
+        try:
+            self.volume_slider.setValue(value)
+            self._refresh_volume_label(self.volume_slider.value())
+        finally:
+            self._setting_volume = False
+
+    def _refresh_volume_label(self, value):
+        self.volume_label.setText(f"{value}%")
+        self.volume_slider.setToolTip(
+            f"连杀总音量 {value}%（按比例调整，保留每一杀的音量设置）" if self.is_advanced else f"音量: {value}%")
 
 
 
@@ -296,7 +311,7 @@ class EventConfigWidget(QWidget):
             if self.sounds_1_5 and len(self.sounds_1_5) > 0:
                 s = self.sounds_1_5[0]
                 if s and s.get("path"):
-                    self._play_test_sound(s.get("path"), s.get("volume", 50))
+                    self._play_test_sound(s["path"], kill_sound_volume(self.get_config(), s.get("volume", 50)))
         else:
             if self.sound_path:
                 self._play_test_sound(self.sound_path, self.volume_slider.value())
@@ -337,13 +352,16 @@ class EventConfigWidget(QWidget):
         paired = event == 'awp_result'
         for control in (self.volume_caption, self.volume_slider, self.volume_label, self.test_btn):
             control.setVisible(not paired)
-        if event not in ('kill', 'headshot', 'weapon_kill'):
+        if self.is_advanced and event not in ('kill', 'headshot', 'weapon_kill'):
             self.is_advanced = False
+            self._set_volume(self._basic_volume)
         self.sound_path_label.setEnabled(not self.is_advanced)
-        self.volume_slider.setEnabled(not self.is_advanced)
+        self.volume_caption.setText('总音量:' if self.is_advanced else '音量:')
         if paired:
             self.sound_path_label.setText('设置 / 试听击杀与未击杀音效')
-        elif not self.is_advanced:
+        elif self.is_advanced:
+            self.sound_path_label.setText('高阶配置 (点击右侧编辑)')
+        else:
             self.sound_path_label.setText(os.path.basename(self.sound_path) or '选择音效文件')
         if event in FIXED_EVENT_TARGETS:
             # 对于全局事件，设置武器名称为固定值并隐藏
@@ -388,7 +406,7 @@ class EventConfigWidget(QWidget):
             "weapon": weapon_name,
             "event": event_mapping.get(event_index, "active"),
             "sound": getattr(self, 'sound_path', ''),
-            "volume": self.volume_slider.value(),
+            "volume": self._basic_volume if self.is_advanced else self.volume_slider.value(),
             "is_advanced": self.is_advanced
         }
         
@@ -397,6 +415,7 @@ class EventConfigWidget(QWidget):
         if config['event'] == 'awp_result':
             config.update(self.result_options)
         if self.is_advanced:
+            config["master_volume"] = self.volume_slider.value()
             config["sounds_1_5"] = self.sounds_1_5
         
         return config
@@ -436,23 +455,8 @@ class EventConfigWidget(QWidget):
             self.is_advanced = config.get("is_advanced", False) and event_type in ('kill', 'headshot', 'weapon_kill')
             self.sounds_1_5 = config.get("sounds_1_5", [])
             
-            if self.is_advanced:
-                self.sound_path_label.setText("高阶配置 (点击右侧编辑)")
-                self.sound_path_label.setEnabled(False)
-                self.volume_slider.setEnabled(False)
-            else:
-                self.sound_path_label.setEnabled(True)
-                self.volume_slider.setEnabled(True)
-                # 设置音效文件
-                sound_path = config.get("sound", "")
-                if sound_path:
-                    self.sound_path = sound_path
-                    self.sound_path_label.setText(os.path.basename(sound_path))
-                
-                # 设置音量
-                volume = config.get("volume", 50)
-                self.volume_slider.setValue(volume)
-                self._on_volume_changed(volume)
+            self._basic_volume = config.get("volume", 50)
+            self._set_volume(kill_master_volume(config) if self.is_advanced else self._basic_volume)
             self._update_ui_state_for_event_type(event_index)
         finally:
             # 恢复回调

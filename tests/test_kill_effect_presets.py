@@ -14,6 +14,14 @@ class Config:
 
 
 class KillEffectPresetTests(unittest.TestCase):
+    def test_builtin_audio_respects_advanced_kill_master(self):
+        self.api.select_builtin_icon(self.config, self.icon)
+        event = self.config.get('gsi_events')[0]
+        event.update(is_advanced=True, volume=80)
+        self.assertEqual(self.api.builtin_audio_override(self.config, 1)[1], 80)
+        event['master_volume'] = 25
+        self.assertEqual(self.api.builtin_audio_override(self.config, 1)[1], 20)
+
     def setUp(self):
         self.assertIsNotNone(importlib.util.find_spec('app.logic.kill_effect_presets'), 'Paired built-in/custom schemes are missing')
         self.api = importlib.import_module('app.logic.kill_effect_presets')

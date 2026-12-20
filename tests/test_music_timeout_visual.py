@@ -41,6 +41,12 @@ def banner(timer='0:44'):
 
 
 class PauseIconTests(unittest.TestCase):
+    def test_480p_ocr_variants_need_a_team_and_active_pause(self):
+        for text in ('T 认 暫 停 还 剩 004', 'CT 队 暫 停 还 剩 0 ： 14', 'T队皙停还0：51'):
+            self.assertTrue(is_pause_banner(text), text)
+        for text in ('T认还剩004', '投票 T认暫停还剩004', '暫停', 'T认暫停还未生效'):
+            self.assertFalse(is_pause_banner(text), text)
+
     def test_only_active_timeout_banners_are_recognized(self):
         for text in ('T 队暂停还剩 0:14', 'CT队暂停剩余0：09', 'Timeout remaining 0:20',
                      'COUNTER-TERRORIST TIMEOUT 0:15', '技术暂停', 'MATCH PAUSED'):
@@ -446,6 +452,42 @@ class HudPauseMusicTests(unittest.TestCase):
 
 
 class PauseWorkerTests(unittest.TestCase):
+    def test_extreme_hud_bars_below_top_tenth_work_without_banner(self):
+        # 1280x800: the timer spans y=84..102. Replay just the layout, no screenshot.
+        geometry = (0, 0, 1280, 800)
+        scene = QImage(1280, 800, QImage.Format_RGB32)
+        scene.fill(QColor('#292929'))
+        p = QPainter(scene)
+        for x in (625, 645):
+            p.fillRect(x, 84, 10, 19, QColor('#ff3030'))
+        p.end()
+        tracker = SimpleNamespace(find=lambda: 42, client_geometry=lambda hwnd: geometry,
+            user32=SimpleNamespace(GetForegroundWindow=lambda: 42))
+        source = SimpleNamespace(grab=lambda region: scene.copy(*region), close=lambda: None)
+        monitor = RoundClockMonitor(source_factory=lambda: source, tracker_factory=lambda: tracker)
+        detections = []
+        monitor.pause_sampled.connect(lambda k, d, t: detections.append(d))
+        key = ('de_mirage', 1)
+        monitor.set_context(key, False, time.monotonic())
+        monitor.set_pause_context(key, True, time.monotonic())
+        monitor.start()
+        try:
+            base.pump(800)
+            self.assertEqual(detections, [True])
+        finally:
+            self.assertTrue(monitor.stop())
+
+    def test_high_banner_over_sixty_percent_of_display_is_not_cropped(self):
+        from app.logic.music_round_clock import pause_banner_samples
+        scene = QImage(1280, 800, QImage.Format_RGB32)
+        scene.fill(QColor('#807060'))
+        p = QPainter(scene)
+        p.drawImage(440, 464, banner().scaled(400, 48))
+        p.end()
+        source = SimpleNamespace(grab=lambda region: scene.copy(*region))
+        crops = list(pause_banner_samples(source, (0, 0, 1280, 800), True))
+        self.assertTrue(any(pause_banner_candidate(frame) for _, frame in crops))
+
     def test_freeze_pause_banner_can_shift_without_a_second_capture(self):
         geometry = (0, 0, 1440, 900)
         timer = pause_timer_region(geometry)
@@ -673,6 +715,7 @@ class PauseWorkerTests(unittest.TestCase):
             report = samples[0]
             self.assertEqual(report['window_size'], [1440, 900])
             self.assertEqual(report['stage'], 'timer_sample')
+            self.assertEqual(report['timer_capture_height'], 31)
             self.assertEqual(report['timer_kind'], 'unknown')
             self.assertFalse(report['paused'])
             self.assertIsNone(report['ocr_error'])  # No OCR attempted for a blank capture.

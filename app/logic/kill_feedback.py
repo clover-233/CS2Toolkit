@@ -79,6 +79,30 @@ class KillFeedbackTracker:
         self.dead = False
         self.weapons = {}
 
+    def final_kill(self, packet):
+        """Compare the last live sample to the result without crossing a player/life boundary."""
+        if self.previous is None or self.dead:
+            return None
+        (name, number, identity, team), kills, hs, deaths, phase = self.previous
+        player = _mapping(packet.get('player'))
+        state, stats = _mapping(player.get('state')), _mapping(player.get('match_stats'))
+        current = _count(stats.get('kills'))
+        if (phase != 'live' or _mapping(packet.get('provider')).get('steamid') != identity
+                or player.get('steamid') != identity or player.get('team') != team
+                or player.get('activity') == 'spectating'
+                or player.get('spectarget') not in (None, 0, '0', -1, '-1', '')
+                or _count(state.get('health')) == 0 or stats.get('deaths', deaths) != deaths
+                or current is None or not 0 < current - kills <= 50):
+            return None
+        # CS2 can advance map.round in the same packet as the deciding kill.
+        game_map = _mapping(packet.get('map'))
+        if game_map.get('name') != name or game_map.get('round', number) not in (
+                number, number + 1 if type(number) is int else number):
+            return None
+        current_hs = _count(state.get('round_killhs'))
+        return dict(kill_delta=current - kills, headshot=(
+            hs is not None and current_hs is not None and current_hs - hs == current - kills))
+
     def observe(self, packet):
         packet = _mapping(packet)
         player, provider = _mapping(packet.get('player')), _mapping(packet.get('provider'))
@@ -149,12 +173,25 @@ def select_kill_icon(visual, count, headshot=False):
     return next((path for path in candidates if isinstance(path, str) and path and Path(path).is_file()), '')
 
 
+def _percent(value, default):
+    try:
+        return max(0, min(100, int(value)))
+    except (ValueError, TypeError, OverflowError):
+        return default
+
+
+def kill_master_volume(event):
+    # Legacy streaks ignored the disabled basic slider. Keep their original gain.
+    return _percent(event.get('master_volume'), 100) if event.get('is_advanced') else 100
+
+
+def kill_sound_volume(event, level):
+    return _percent(level, 50) * kill_master_volume(event) / 100
+
+
 def configured_headshot_sound(events, count):
     """Resolve an explicit, enabled headshot override; missing media falls back."""
     if not isinstance(events,list):return None
-    def volume(value):
-        try:return max(0,min(100,int(value)))
-        except (ValueError,TypeError,OverflowError):return 50
     for event in events:
         if not isinstance(event,dict) or event.get('event')!='headshot' or event.get('enabled') is False:continue
         path,level=event.get('sound'),event.get('volume',50)
@@ -165,5 +202,5 @@ def configured_headshot_sound(events, count):
                 item=_mapping(slots[min(max(0,count-1),max(configured))])
                 candidate=item.get('path')
                 if isinstance(candidate,str) and Path(candidate).is_file():path,level=candidate,item.get('volume',50)
-        if isinstance(path,str) and path and Path(path).is_file():return path,volume(level)
+        if isinstance(path,str) and path and Path(path).is_file():return path,kill_sound_volume(event, level)
     return None

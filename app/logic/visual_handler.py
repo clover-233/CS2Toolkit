@@ -75,6 +75,7 @@ class OverlayWindow(QWidget):
         self._game_origin = None
         self._game_focused = False
         self._capture_scene_active = False
+        self._flash_observer_capture = False
         self._last_game_geometry = None
         self._preview_active = False
         self.background_cache = PreFlashCache()
@@ -225,7 +226,8 @@ class OverlayWindow(QWidget):
         self.gamebar.configure(self.gamebar_enabled and not self._preview_active, focused,
                                (self.width(), self.height()), origin=self._game_origin,
                                pixel_ratio=self.devicePixelRatioF())
-        self.background_cache.set_context(hwnd, geometry, focused and self._capture_scene_active)
+        self.background_cache.set_context(hwnd, geometry,
+                                          focused and (self._capture_scene_active or self._flash_observer_capture))
         self._sync_flash_visibility()
         self._sync_media_visibility()
 
@@ -631,6 +633,13 @@ class OverlayWindow(QWidget):
             return
         self.flash_opacity_effect.setOpacity(self.current_opacity)
 
+    def reset_flash_view(self):
+        # Never freeze a frame belonging to the previous spectator target.
+        self.background_cache.set_context(None, None, False)
+        if self._flash_active and not self._preview_active:
+            self.current_opacity = 0
+            self._fade_out_step()
+
     def show_death(self):
         if not self.death_media_path or not os.path.exists(self.death_media_path):
             return
@@ -832,6 +841,8 @@ class VisualHandler(QObject):
         self.last_gsi_time = None
         self.last_flash_value = None
         self.last_is_observing = False
+        self._flash_local_team = None
+        self._flash_view = ('none', '')
         self.last_flash_trigger_time = None
 
         self.config_timer = QTimer(self)
@@ -859,6 +870,8 @@ class VisualHandler(QObject):
         if crosshair is not None:
             crosshair.configure(dict(config,crosshair_enabled=bool(self.visual_master_enabled and config.get('crosshair_enabled'))))
         self.flash_enabled = config.get('flash_enabled', False)
+        self.flash_teammate_enabled = config.get('flash_teammate_enabled', False)
+        self.flash_demo_enabled = config.get('flash_demo_enabled', False)
         self.flash_path = config.get('flash_path', '')
         self.flash_scale_mode = config.get('flash_scale_mode', 'stretch')
         self.flash_reduce_volume_enabled = config.get('flash_reduce_volume_enabled', False)
@@ -908,10 +921,67 @@ class VisualHandler(QObject):
         self.overlay._layout_kill_media()
         self.overlay.kill_icon_gif_max_ms = gif_max_duration_ms(kill_config)
         self._prewarm_kill_effects()
-        if (not self.visual_master_enabled or not self.flash_enabled) and self.is_flashed:
+        if not self._flash_allowed():
+            self.overlay._flash_observer_capture = False
+            self._end_flash()
+
+    def _flash_allowed(self):
+        kind = self._flash_view[0]
+        return self.visual_master_enabled and self.flash_enabled and (
+            kind == 'local' or (kind == 'teammate' and self.flash_teammate_enabled)
+            or (kind == 'demo' and self.flash_demo_enabled))
+
+    def _end_flash(self):
+        if self.is_flashed:
             self.is_flashed = False
             self.signals.update_flash.emit(0)
             self._restore_flash_audio_reduction()
+
+    def _set_flash_view(self, kind, identity=''):
+        view = (kind, identity)
+        if view != self._flash_view:
+            self._end_flash()
+            self.overlay.reset_flash_view()
+            self._flash_view = view
+            record('flash_view', kind=kind, enabled=bool(self._flash_allowed()))
+        self.overlay._flash_observer_capture = kind in ('teammate', 'demo') and self._flash_allowed()
+
+    def _select_flash_view(self, packet, observing):
+        player = packet['player']
+        provider = str(packet.get('provider', {}).get('steamid') or '')
+        identity = str(player.get('steamid') or '')
+        team = player.get('team')
+        mode = str(packet.get('map', {}).get('mode') or '').lower()
+        phases = packet.get('phase_countdowns') or {}
+        roster = packet.get('allplayers') or {}
+        # Replays can keep the original map mode. The spectator feed can also
+        # be GOTV, so it must never implicitly enable the teammate setting.
+        replay = (mode in ('demo', 'gotv') or bool(roster)
+                  or (isinstance(phases, dict) and phases.get('phase') and 'phase_ends_in' in phases))
+        target = player.get('spectarget')
+        if (observing and target not in (None, 0, '0', -1, '-1', '')
+                and isinstance(roster, dict) and isinstance(roster.get(str(target)), dict)):
+            identity = str(target)
+            player = roster[identity]
+            team = player.get('team')
+        if replay:
+            kind = 'demo' if team in ('CT', 'T') and identity else 'none'
+        elif not observing:
+            kind = 'local'
+            if provider and identity == provider:
+                self._flash_local_team = (provider, team)
+        elif (provider and identity and identity != provider and team in ('CT', 'T')
+              and self._flash_local_team == (provider, team)):
+            kind = 'teammate'
+        else:
+            kind = 'none'
+        self._set_flash_view(kind, identity)
+        state = player.get('state') or {}
+        if kind == 'demo' and 'flashed' not in state and isinstance(roster, dict):
+            entry = roster.get(identity)
+            if isinstance(entry, dict) and isinstance(entry.get('state'), dict):
+                state = {**entry['state'], **state}
+        return state
 
     def _prewarm_kill_effects(self, next_count=1):
         if not self.visual_master_enabled or not self.kill_icon_enabled:
@@ -948,6 +1018,8 @@ class VisualHandler(QObject):
         map_name = game_state.get('map', {}).get('name', '')
         previous_map = getattr(self, '_kill_session_map', None)
         if map_name != previous_map and (previous_map is not None or map_name):
+            self._flash_local_team = None
+            self._set_flash_view('none')
             self._kill_session_map = map_name
             self._last_match_kills = -1
             self._round_start_kills = 0
@@ -961,10 +1033,7 @@ class VisualHandler(QObject):
             # Menu snapshots can retain the previous player's match_stats.
             # A missing map ends the session; a buy/Esc menu with a map does not.
             self.overlay._capture_scene_active = False
-            if self.is_flashed:
-                self.is_flashed = False
-                self.signals.update_flash.emit(0)
-                self._restore_flash_audio_reduction()
+            self._end_flash()
             if self.is_dead:
                 self.is_dead = False
                 self.signals.hide_death.emit()
@@ -984,10 +1053,7 @@ class VisualHandler(QObject):
 
         if not self.visual_master_enabled:
             self.overlay._capture_scene_active = False
-            if self.is_flashed:
-                self.is_flashed = False
-                self.signals.update_flash.emit(0)
-                self._restore_flash_audio_reduction()
+            self._set_flash_view('none')
             if self.is_dead and self.death_media_enabled:
                 self.signals.hide_death.emit()
             if self._should_restore_boss_key("", 100, False):
@@ -997,18 +1063,14 @@ class VisualHandler(QObject):
         player = game_state.get('player', {})
         if not player:
             self.overlay._capture_scene_active = False
-            if self.is_flashed:
-                self.is_flashed = False
-                self.signals.update_flash.emit(0)
-                self._restore_flash_audio_reduction()
+            self._set_flash_view('none')
             return
 
         state = player.get('state', {})
         activity = player.get('activity', '')
         spectarget = player.get('spectarget')
 
-        # 如果是观战状态，不处理闪光和切屏
-        # 观战检测逻辑需要更严谨，防止被他人闪光或死亡影响
+        # 观战时只允许闪光替换按单独的开关工作。
         has_valid_team = player.get('team', '') in ['T', 'CT']
         provider = game_state.get('provider', {})
         provider_steamid = provider.get('steamid')
@@ -1028,10 +1090,13 @@ class VisualHandler(QObject):
             self._cancel_death_switch()
 
         # 1. 闪光弹处理
-        if self.flash_enabled and not is_observing:
-            flash_active = state.get('flashed', 0) > 0
+        flash_state = self._select_flash_view(game_state, is_observing)
+        self.last_flash_value = flash_state.get('flashed')
+        if self._flash_allowed():
+            flash_active = (isinstance(self.last_flash_value, (int, float)) and self.last_flash_value > 0
+                            and (self._flash_view[0] == 'local' or flash_state.get('health') != 0))
             if flash_active != self.is_flashed:
-                record('visual_flash_changed', flashed=state.get('flashed'),
+                record('visual_flash_changed', flashed=self.last_flash_value, view=self._flash_view[0],
                        active=flash_active, observing=is_observing,
                        focused=self.overlay._game_focused)
                 self.is_flashed = flash_active
@@ -1042,10 +1107,8 @@ class VisualHandler(QObject):
                     self._apply_flash_audio_reduction()
                 else:
                     self._restore_flash_audio_reduction()
-        elif self.is_flashed:
-            self.is_flashed = False
-            self.signals.update_flash.emit(0)
-            self._restore_flash_audio_reduction()
+        else:
+            self._end_flash()
 
         match_stats = player.get('match_stats', {})
         match_stats = match_stats if isinstance(match_stats, dict) else {}
@@ -1161,7 +1224,10 @@ class VisualHandler(QObject):
         age = int(time.monotonic() - self.last_gsi_time)
         value = self.last_flash_value
         event = f"闪光值 {value}" if value is not None else "本次数据没有闪光字段"
-        observing = "，当前判定为观战" if self.last_is_observing else ""
+        observing = {'teammate': '，观战队友', 'demo': '，Demo / GOTV',
+                     'none': '，未确认观战目标' if self.last_is_observing else ''}.get(self._flash_view[0], '')
+        if self._flash_view[0] in ('teammate', 'demo') and not self._flash_allowed():
+            observing += '（替换已关闭）'
         focus = "，CS2 在前台" if self.overlay._game_focused else "，CS2 不在前台"
         triggered = (f"；{int(time.monotonic() - self.last_flash_trigger_time)} 秒前触发过替换"
                      if self.last_flash_trigger_time is not None else "；尚未触发替换")

@@ -12,12 +12,14 @@ from qfluentwidgets import (
 )
 import os
 from ..logic.killconfirm_bridge import owns_kills
+from ..logic.kill_feedback import KillFeedbackTracker, ammo_decreases, kill_sound_volume
 from ..logic.kill_effect_presets import builtin_audio_override, builtin_audio_rate, set_scheme
 import time
 from .components import EventConfigWidget, RETIRED_REALTIME_EVENTS
 from .event_dialog import AddEventDialog
 from ..logic.sound_player import SoundPlayer
 from ..logic.result_audio import ResultAudioTracker
+from ..logic.flash_diagnostics import record
 from .styles import UIStyles
 
 DEBUG_GSI_LOG = False
@@ -51,6 +53,8 @@ class IntegratedSoundPage(QWidget):
         self._audio_timeout.setSingleShot(True)
         self._audio_timeout.setTimerType(Qt.PreciseTimer)
         self._audio_timeout.timeout.connect(self._leave_audio_session)
+        self._last_kill_at = None
+        self._final_kill = None
         self.previous_weapon_states = {}  # 存储之前的武器状态
         self.current_pack_path = None
 
@@ -521,6 +525,8 @@ class IntegratedSoundPage(QWidget):
             return False
         if event == 'awp_result' and not miss and owns_kills(self.config_manager):
             return False
+        if event == 'player_death' and event not in self._result_types:
+            return False
         prefix = 'miss_' if miss else ''
         for rule in self._runtime_events:
             if rule.get('event') != event or rule.get('enabled') is False:
@@ -528,14 +534,26 @@ class IntegratedSoundPage(QWidget):
             path = rule.get(prefix + 'sound')
             if isinstance(path, str) and path and os.path.isfile(path):
                 channel = 'death' if event == 'player_death' else ('awp_miss' if miss else 'awp_kill')
+                if channel == 'death':
+                    record('realtime_death', stage='requested', phase=self._audio_phase,
+                           volume=rule.get('volume', 50))
                 self.sound_player.play_sound(path, rule.get(prefix + 'volume', 50), channel=channel,
                                              duration=rule.get(prefix + 'duration', 0))
                 return True
+        if event == 'player_death':
+            record('realtime_death', stage='missing_file', phase=self._audio_phase)
         return False
 
-    def _reset_round_audio(self, fade_ms=0):
-        self._result_audio.reset()
-        self.sound_player.stop_all(fade_ms)
+    def _reset_round_audio(self, fade_ms=0, keep_death=False, keep_kill=False):
+        if keep_death:
+            self._result_audio.cancel_shot()
+        else:
+            self._result_audio.reset()
+            self._final_death_until = 0
+        self._final_kill = self._last_kill_at = None
+        # Only the deciding kill may finish naturally. The next round, map
+        # change or disconnect always calls this again without the exception.
+        self.sound_player.stop_all(fade_ms, keep_kill=keep_kill)
         self._awp_kill_played = False
         self._kill_session_needs_baseline = True
         self.round_kills = self.previous_round_kills = 0
@@ -552,6 +570,29 @@ class IntegratedSoundPage(QWidget):
         self._kill_session_map = self._audio_phase = ''
         self._audio_round = None
         self._reset_round_audio()
+
+    def _confirm_final_kill(self, packet, now):
+        if not self._final_kill:
+            return
+        deadline, tracker, streak, pending_awp = self._final_kill
+        if now > deadline:
+            self._final_kill = None
+            return
+        feedback = tracker.final_kill(packet)
+        if not feedback:
+            return
+        self._final_kill = None
+        count = streak + feedback['kill_delta']
+        weapons = packet['player'].get('weapons') or {}
+        changes = list(ammo_decreases(weapons, tracker.weapons))
+        fired = changes[0][1].get('name') if len(changes) == 1 else None
+        weapon = fired or next((w.get('name') for w in weapons.values()
+                                if w.get('state') == 'active'), None)
+        awp = ((fired == 'weapon_awp' and all(w.get('state') != 'reloading' for w in changes[0]))
+               or (not changes and pending_awp is not None and now <= pending_awp))
+        self._last_kill_feedback = feedback
+        self._awp_kill_played = awp and 'awp_result' in self._result_types and self._play_result_sound('awp_result')
+        self._dispatch_kill(weapon, count)
 
     def _accept_audio_packet(self, game_state):
         game_map = game_state.get('map') or {}
@@ -572,12 +613,29 @@ class IntegratedSoundPage(QWidget):
         phase = (game_state.get('round') or {}).get('phase')
         number = game_map.get('round')
         if phase == 'over' or game_map.get('phase') == 'gameover':
+            now = time.monotonic()
             if self._audio_phase != 'over':
+                # Only the last live local baseline may supply a late kill. Do not
+                # reopen weapon, grenade or missed-shot events during settlement.
+                pending = None
+                if (self._audio_phase == 'live' and phase == 'over' and self._kill_feedback
+                        and not self.previous_observing_state and self.previous_is_alive):
+                    pending = (now + .75, self._kill_feedback, self.round_kills,
+                               self._result_audio.pending_until)
+                recent = self._last_kill_at is not None and now - self._last_kill_at <= .45
                 self._audio_phase = 'over'
-                # A final death can arrive in the first end-of-round packet.
-                if 'player_death' in self._result_types:
-                    self._result_audio.observe(game_state, awp=False)
-                self._reset_round_audio(fade_ms=300)
+                # GSI may send the result before the victim's health/death count.
+                keep = 'player_death' in self._result_types and game_map.get('phase') != 'gameover'
+                self._reset_round_audio(fade_ms=300, keep_death=keep, keep_kill=recent)
+                self._final_kill = pending
+                self._final_death_until = now + .75 if keep else 0
+            if game_map.get('phase') == 'gameover' or now > self._final_death_until:
+                self._result_audio.reset()
+            elif self._result_audio.confirm_death(game_state):
+                self._final_kill = None
+                self.sound_player.stop_all(300)
+            if phase == 'over':
+                self._confirm_final_kill(game_state, now)
             return False
 
         if self._audio_phase == 'over' and phase not in ('freezetime', 'live'):
@@ -631,6 +689,7 @@ class IntegratedSoundPage(QWidget):
         # Do not process any events if we are observing someone else
         if is_observing:
             # We still want to update our internal tracking state to not falsely trigger on respawn
+            self._kill_feedback = None
             match_stats = player.get('match_stats', {})
             self.previous_kills = match_stats.get('kills', 0)
             self.previous_deaths = match_stats.get('deaths', 0)
@@ -652,6 +711,8 @@ class IntegratedSoundPage(QWidget):
             self.previous_is_alive = is_alive
             self.previous_health = player_state.get('health', 100)
             self._kill_session_needs_baseline = False
+            self._kill_feedback = KillFeedbackTracker()
+            self._kill_feedback.observe(game_state)
             return
 
         # 处理武器相关事件
@@ -745,7 +806,9 @@ class IntegratedSoundPage(QWidget):
 
     def _process_kill_events(self, game_state: dict, player: dict):
         """处理炸弹、击杀和死亡事件"""
-        from ..logic.kill_feedback import KillFeedbackTracker
+        kills = (player.get('match_stats') or {}).get('kills')
+        if type(kills) is not int or kills < 0:
+            return
         tracker=getattr(self,'_kill_feedback',None)
         if not isinstance(tracker,KillFeedbackTracker):
             tracker=self._kill_feedback=KillFeedbackTracker()
@@ -940,7 +1003,6 @@ class IntegratedSoundPage(QWidget):
 
         # 检查击杀事件（观战状态下跳过）
         if current_kills > self.previous_kills and not skip_non_death_events:
-            self.sound_player.stop_channel('awp_miss')
             # 计算连杀数（每次击杀+1）
             kill_increment = current_kills - self.previous_kills
             self.round_kills += kill_increment
@@ -984,32 +1046,8 @@ class IntegratedSoundPage(QWidget):
                 print(f"[GSI音效] 纠正切枪击杀误判(方案2): 检测到极限切枪操作。当前 {current_weapon} -> 纠正为 {last_active_weapon}")
                 current_weapon = last_active_weapon
 
-            # 优先级：特定武器击杀 > 全局击杀
-            played_sound = self._awp_kill_played
-
-            if not played_sound and self._last_kill_feedback.get('headshot') is True:
-                played_sound=self._play_kill_sound('headshot',None,self.round_kills)
-
-            # 1. 尝试播放特定武器击杀音效 (必须满足武器名称精确匹配)
-            if not played_sound and current_weapon:
-                played_sound = self._play_kill_sound('weapon_kill', current_weapon, self.round_kills)
-
-            # 1.5. 尝试播放 "所有枪械" 击杀音效 (如果特定武器没匹配到)
-            if not played_sound and current_weapon:
-                played_sound = self._play_kill_sound('weapon_kill', 'all_weapons', self.round_kills)
-
-            # 2. 如果都没有播放，或者根本没有匹配的特定武器音效，则播放全局击杀音效
-            if not played_sound:
-                # 传入 None 而不是 '全局事件'，让底层只匹配 'kill' 类型
-                self._play_kill_sound('kill', None, self.round_kills)
-
-        # 检查回合重置（新回合开始时重置连杀数）
-        round_data = game_state.get('round', {})
-        current_round_phase = round_data.get('phase', '')
-        if current_round_phase != self.previous_round_phase:
-            if current_round_phase in ['live', 'freezetime']:
-                print(f"[GSI音效] 回合阶段变化: {self.previous_round_phase} -> {current_round_phase}, 重置连杀数")
-                self.round_kills = 0
+            # Round changes are handled before dispatch by _accept_audio_packet.
+            self._dispatch_kill(current_weapon, self.round_kills)
 
         # 更新状态
         self.previous_kills = current_kills
@@ -1019,6 +1057,28 @@ class IntegratedSoundPage(QWidget):
         self.previous_round_phase = current_round_phase
         self.previous_health = current_health
         self.previous_is_alive = is_alive
+
+    def _dispatch_kill(self, weapon, count):
+        self.sound_player.stop_channel('awp_miss')
+        if not self._awp_kill_played:
+            self.sound_player.stop_channel('awp_kill')
+        if self._awp_kill_played:
+            # Pair the dedicated track with one global streak cue. Do not add
+            # another overlapping weapon/headshot rule for this same kill.
+            paired = self._play_kill_sound('kill', None, count)
+            route = 'awp_result+kill' if paired else 'awp_result'
+        elif owns_kills(self.config_manager):
+            route = 'external'
+        elif self._last_kill_feedback.get('headshot') and self._play_kill_sound('headshot', None, count):
+            route = 'headshot'
+        elif weapon and (self._play_kill_sound('weapon_kill', weapon, count)
+                         or self._play_kill_sound('weapon_kill', 'all_weapons', count)):
+            route = 'weapon_kill'
+        else:
+            route = 'kill' if self._play_kill_sound('kill', None, count) else 'unmatched'
+        if route not in ('external', 'unmatched'):
+            self._last_kill_at = time.monotonic()
+        record('realtime_kill', count=count, phase=self._audio_phase, route=route)
 
     def _play_kill_sound(self, event_type, weapon_name, kill_count):
         """播放击杀音效，支持高级连杀配置"""
@@ -1075,6 +1135,7 @@ class IntegratedSoundPage(QWidget):
                                 volume = sounds_1_5[idx].get('volume', 50)
 
                     if sound_path and os.path.exists(sound_path):
+                        volume = kill_sound_volume(config, volume)
                         self.sound_player.play_sound(sound_path, volume, channel="kill")
                         print(f"[GSI音效] 触发击杀音效: {weapon_name if event_type == 'weapon_kill' else '全局击杀'}, 连杀数: {kill_count}, 音量: {volume}%")
                         played = True

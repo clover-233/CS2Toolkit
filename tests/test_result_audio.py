@@ -55,7 +55,9 @@ class ResultAudioTests(unittest.TestCase):
         self.send(snapshot(5))
         self.send(snapshot(4, 2))
         self.send(snapshot(4, 2))
-        self.play.assert_called_once_with(self.kill, 70, channel='awp_kill', duration=.8)
+        self.assertEqual(self.play.call_args_list, [
+            call(self.kill, 70, channel='awp_kill', duration=.8),
+            call(self.normal, 50, channel='kill')])
         self.assertEqual(self.page.round_kills, 2)
         self.assertFalse(self.page._result_audio.timer.isActive())
 
@@ -64,8 +66,34 @@ class ResultAudioTests(unittest.TestCase):
         self.send(snapshot(4, state='holstered'))
         self.play.assert_not_called()
         self.send(snapshot(4, 1, state='holstered'))
-        self.play.assert_called_once_with(self.kill, 70, channel='awp_kill', duration=.8)
+        self.assertEqual(self.play.call_args_list, [
+            call(self.kill, 70, channel='awp_kill', duration=.8),
+            call(self.normal, 50, channel='kill')])
         self.assertFalse(self.page._result_audio.timer.isActive())
+
+    def test_awp_still_plays_when_global_missing(self):
+        self.page._runtime_events = [self.result]
+        self.send(snapshot(5))
+        self.send(snapshot(4, 1))
+        self.play.assert_called_once_with(self.kill, 70, channel='awp_kill', duration=.8)
+
+    def test_awp_advances_global_streak_without_extra_weapon_or_headshot_clip(self):
+        self.page._runtime_events = [
+            self.result, dict(event='headshot', sound=self.death),
+            dict(event='weapon_kill', weapon='weapon_awp', sound=self.miss),
+            dict(event='kill', is_advanced=True, master_volume=50, sounds_1_5=[
+                dict(path=self.normal, volume=80), dict(path=self.death, volume=60)])]
+        self.send(snapshot(5))
+        shot = snapshot(4, 1)
+        shot['player']['state']['round_killhs'] = 1
+        self.send(shot)
+        self.send(shot)
+        self.send(snapshot(3, 2))
+        self.assertEqual(self.play.call_args_list, [
+            call(self.kill, 70, channel='awp_kill', duration=.8),
+            call(self.normal, 40, channel='kill'),
+            call(self.kill, 70, channel='awp_kill', duration=.8),
+            call(self.death, 30, channel='kill')])
 
     def test_timeout_works_without_more_gsi_packets(self):
         self.send(snapshot(5))
@@ -85,6 +113,36 @@ class ResultAudioTests(unittest.TestCase):
         self.send(snapshot(5, deaths=1))
         self.send(snapshot(5, health=0, deaths=2))
         self.assertEqual(self.play.call_args_list, [call(self.death, 50, channel='death', duration=0)] * 2)
+
+    def test_local_death_already_spectating_is_not_lost_or_repeated(self):
+        self.send(snapshot(5))
+        dead = snapshot(4, health=0, deaths=1)
+        dead['player'].update(activity='spectating', spectarget=3)
+        self.send(dead)
+        self.send(dead)
+        self.play.assert_called_once_with(self.death, 50, channel='death', duration=0)
+
+    def test_only_local_proof_of_death_may_play_on_observer_transition(self):
+        self.send(snapshot(5))
+        other = snapshot(5, health=0, deaths=1)
+        other['player'].update(activity='spectating', steamid='teammate')
+        self.send(other)
+        self.play.assert_not_called()
+
+    def test_late_death_in_second_end_packet_plays_once(self):
+        self.send(snapshot(5))
+        self.send(dict(snapshot(5), round={'phase': 'over'}))
+        dead = dict(snapshot(5, health=0, deaths=1), round={'phase': 'over'})
+        self.send(dead)
+        self.send(dead)
+        self.play.assert_called_once_with(self.death, 50, channel='death', duration=0)
+
+    def test_delayed_over_packet_beyond_grace_window_is_ignored(self):
+        self.send(snapshot(5))
+        self.send(dict(snapshot(5), round={'phase': 'over'}))
+        self.page._final_death_until = 0
+        self.send(dict(snapshot(5, health=0, deaths=1), round={'phase': 'over'}))
+        self.play.assert_not_called()
 
     def test_spectating_round_change_and_reload_cancel_or_ignore(self):
         self.send(snapshot(4))

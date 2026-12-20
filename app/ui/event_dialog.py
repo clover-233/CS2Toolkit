@@ -8,6 +8,7 @@ from qfluentwidgets import (
 import os
 from .components import REALTIME_EVENT_ITEMS, REALTIME_EVENT_MAPPING, RETIRED_REALTIME_EVENTS, FIXED_EVENT_TARGETS
 from ..logic.sound_player import SoundPlayer, clip_seconds
+from ..logic.kill_feedback import kill_master_volume
 from .builtin_media_dialog import BuiltinMediaDialog
 from .dialog_scrolling import fit_dialog_contents
 
@@ -236,7 +237,9 @@ class AddEventDialog(MessageBoxBase):
         self.miss_clip = ResultClip('未击杀（包括命中但未击杀）', self._preview_result, self.result_container)
         results.addWidget(self.kill_clip)
         results.addWidget(self.miss_clip)
-        hint = CaptionLabel('0 秒表示播放完整音效。可只设置一项。\n开火后约 0.45 秒内未收到击杀记录，就播放未击杀音效。')
+        hint = CaptionLabel('0 秒表示播放完整音效。可只设置一项。\n'
+                            'AWP 击杀时同时播放全局连杀音效。连续击杀不会重播正在播放的 AWP 专属音效。\n'
+                            '开火后约 0.45 秒内未收到击杀记录，就播放未击杀音效。')
         hint.setWordWrap(True)
         results.addWidget(hint)
         form_layout.addRow(self.result_container)
@@ -245,6 +248,17 @@ class AddEventDialog(MessageBoxBase):
         self.advanced_container = QWidget()
         self.advanced_layout = QFormLayout(self.advanced_container)
         self.advanced_layout.setContentsMargins(0, 0, 0, 0)
+        master_row = QHBoxLayout()
+        self.master_slider = Slider(Qt.Horizontal)
+        self.master_slider.setRange(0, 100)
+        self.master_slider.setValue(100)
+        self.master_slider.setToolTip('按比例调整全部连杀音效，保留每一杀的音量设置')
+        master_label = BodyLabel('100%')
+        master_label.setFixedWidth(40)
+        self.master_slider.valueChanged.connect(lambda value: master_label.setText(f'{value}%'))
+        master_row.addWidget(self.master_slider, 1)
+        master_row.addWidget(master_label)
+        self.advanced_layout.addRow(BodyLabel('总音量:'), master_row)
         self.advanced_inputs = []
         for i in range(1, 6):
             self._append_sound_row()
@@ -506,6 +520,7 @@ class AddEventDialog(MessageBoxBase):
             config.update(self.kill_clip.save(''))
             config.update(self.miss_clip.save('miss_'))
         if config["is_advanced"]:
+            config["master_volume"] = self.master_slider.value()
             sounds_1_5 = []
             for item in self.advanced_inputs:
                 sounds_1_5.append({
@@ -554,6 +569,7 @@ class AddEventDialog(MessageBoxBase):
         
         # 设置连杀配置
         is_advanced = config.get("is_advanced", False)
+        self.master_slider.setValue(kill_master_volume(config))
         self.advanced_checkbox.setChecked(is_advanced)
         if is_advanced:
             sounds_1_5 = config.get("sounds_1_5", [])

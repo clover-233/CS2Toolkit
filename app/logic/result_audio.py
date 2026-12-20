@@ -18,12 +18,38 @@ class ResultAudioTracker:
         self.reset()
 
     def reset(self):
-        self.timer.stop()
+        self.cancel_shot()
         self.key = None
-        self.weapons = {}
         self.kills = self.deaths = self.health = None
-        self.pending_until = None
         self.death_played = False
+
+    def cancel_shot(self):
+        self.timer.stop()
+        self.weapons = {}
+        self.pending_until = None
+
+    def confirm_death(self, packet):
+        """Consume only explicit local death evidence, never the observed player's stats."""
+        if not self.key or self.death_played:
+            return False
+        player = _mapping(packet.get('player'))
+        provider = _mapping(packet.get('provider')).get('steamid')
+        if (not provider or provider != self.key[2] or player.get('steamid') != provider
+                or _mapping(packet.get('map')).get('name') != self.key[0]
+                or player.get('team', self.key[3]) != self.key[3]):
+            return False
+        health = _count(_mapping(player.get('state')).get('health'))
+        deaths = _count(_mapping(player.get('match_stats')).get('deaths'))
+        if not self._died(health, deaths):
+            return False
+        self.death_played = True
+        self.cancel_shot()
+        self.play('player_death')
+        return True
+
+    def _died(self, health, deaths):
+        return ((deaths is not None and self.deaths is not None and deaths > self.deaths)
+                or (health == 0 and self.health is not None and self.health > 0))
 
     def _no_kill(self):
         if self.pending_until is not None:
@@ -31,17 +57,21 @@ class ResultAudioTracker:
             self.play('awp_result', miss=True)
 
     def observe(self, packet, *, awp):
-        """Return True only if a custom AWP sound owns this kill."""
+        """Return True when the dedicated AWP kill track was requested."""
         player = _mapping(packet.get('player'))
         game_map = _mapping(packet.get('map'))
         identity = player.get('steamid')
         provider = _mapping(packet.get('provider')).get('steamid')
         phase = _mapping(packet.get('round')).get('phase')
         if (not game_map.get('name') or not identity or (provider and provider != identity)
-                or player.get('activity') == 'spectating' or player.get('team') not in ('CT', 'T')
-                or player.get('spectarget') not in (None, 0, '0', -1, '-1', '')
                 or game_map.get('phase') == 'gameover' or phase == 'freezetime'):
             self.reset()
+            return False
+        if (player.get('activity') == 'spectating' or player.get('team') not in ('CT', 'T')
+                or player.get('spectarget') not in (None, 0, '0', -1, '-1', '')):
+            self.cancel_shot()
+            if self.key and game_map.get('round') == self.key[1]:
+                self.confirm_death(packet)
             return False
 
         stats = _mapping(player.get('match_stats'))
@@ -57,15 +87,14 @@ class ResultAudioTracker:
             self.key = key
             self.death_played = health == 0
 
-        last_health, last_deaths, last_kills = self.health, self.deaths, self.kills
+        last_health, last_kills = self.health, self.kills
+        died = self._died(health, deaths)
         if health is not None:
             self.health = health
         if deaths is not None:
             self.deaths = deaths
         if kills is not None:
             self.kills = kills
-        death_added = deaths is not None and last_deaths is not None and deaths > last_deaths
-        died = death_added or (health == 0 and last_health is not None and last_health > 0)
         if died and not self.death_played:
             self.play('player_death')
             self.death_played = True

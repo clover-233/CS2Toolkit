@@ -1,5 +1,6 @@
 from PySide6.QtMultimedia import QMediaPlayer
 from .audio_output_manager import create_audio_output
+from .flash_diagnostics import record
 from PySide6.QtCore import QPropertyAnimation, QUrl, QTimer, Qt
 import os
 import math
@@ -41,7 +42,10 @@ class SoundPlayer:
         if channel in ('awp_kill', 'awp_miss') and any(
                 info['channel'] == channel for info in self._players):
             return
-        if channel in ('kill', 'awp_kill', 'awp_miss'):
+        if channel == 'kill':
+            # A new streak cue replaces the previous one, not the paired AWP track.
+            self._stop_channels(('kill', 'awp_miss'))
+        elif channel in ('awp_kill', 'awp_miss'):
             self.stop_channel('kill')
         elif channel != 'default':
             self.stop_channel(channel)
@@ -63,6 +67,17 @@ class SoundPlayer:
         
         # 播放完成后自动清理
         player.mediaStatusChanged.connect(lambda status: self._on_media_status_changed(player, status))
+        if channel == 'death':
+            player.mediaStatusChanged.connect(
+                lambda status: record('realtime_death', stage=status.name)
+                if status in (QMediaPlayer.BufferedMedia, QMediaPlayer.InvalidMedia, QMediaPlayer.EndOfMedia) else None)
+            player.errorOccurred.connect(lambda error, _: record('realtime_death', stage='error', error=error.name))
+        elif channel in ('kill', 'awp_kill'):
+            player.playbackStateChanged.connect(
+                lambda state: record('realtime_kill_audio', stage='playing', channel=channel, volume=volume)
+                if state == QMediaPlayer.PlayingState else None)
+            player.errorOccurred.connect(
+                lambda error, _: record('realtime_kill_audio', stage='error', channel=channel, error=error.name))
         
         # 存储播放器引用
         player_info = {
@@ -149,13 +164,18 @@ class SoundPlayer:
     def stop_channel(self, channel):
         """KillConfirm takes over the entire kill feedback group."""
         channels = ('kill', 'awp_kill', 'awp_miss') if channel == 'kill' else (channel,)
+        self._stop_channels(channels)
+
+    def _stop_channels(self, channels):
         for info in list(self._players):
             if info['channel'] in channels:
                 self._finish(info)
 
-    def stop_all(self, fade_ms=0):
+    def stop_all(self, fade_ms=0, *, keep_kill=False):
         """Fade only the clips already owned by this player instance."""
         for info in list(self._players):
+            if keep_kill and info['channel'] in ('kill', 'awp_kill'):
+                continue
             if fade_ms <= 0:
                 self._finish(info)
             elif 'fade' not in info:

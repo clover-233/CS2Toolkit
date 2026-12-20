@@ -13,7 +13,7 @@ from PySide6.QtGui import QImage
 
 from .flash_background import BufferedDesktopFrameSource
 from .game_window import GameWindowTracker
-from .music_pause_timer import (TimerAnalyzer, TimerView, PauseTimerDetector,
+from .music_pause_timer import (TimerAnalyzer, PauseTimerDetector,
                                 pause_timer_region, pixel_clock_view, timer_ink)
 
 MAX_CLOCK_READS = 8
@@ -61,8 +61,42 @@ def _adaptive_clock_crop(image):
     return None
 
 
+class TimerScanner:
+    """Scan two overlapping HUD positions from one grab, preserving the glyph scale."""
+    def __init__(self):
+        self.primary = TimerAnalyzer()
+        self.lower = TimerAnalyzer()
+
+    def reset(self):
+        self.primary.reset()
+        self.lower.reset()
+
+    def scan(self, frame, geometry):
+        height = round(geometry[3]*.10)
+        if frame is None or frame.isNull() or frame.height() <= height:
+            return frame, self.primary.analyze(frame)
+        top = frame.copy(0, 0, frame.width(), height)
+        first = self.primary.analyze(top)
+        if first.pixel_seconds is not None or first.kind == 'bars':
+            return top, first
+        offset = frame.height()-height
+        lower = frame.copy(0, offset, frame.width(), height)
+        second = self.lower.analyze(lower)
+        # In the overlap, a scoreboard must not displace a valid upper timer.
+        # The lower band's first third uses a permissive clock classifier, so
+        # only accept a clock there if the entire pixel grid was verified.
+        if (second.kind == 'bars' or second.pixel_seconds is not None
+                or (first.kind == 'unknown' and second.kind == 'clock'
+                    and second.row_y >= height*.36)):
+            second.row_y += offset
+            return lower, second
+        return top, first
+
+
 def read_round_clock(reader, panel, geometry, view=None):
     """Use an exact pixel-clock match or at most two OCR reads on one frame."""
+    if view is None and panel is not None and panel.height() > round(geometry[3]*.10):
+        panel, view = TimerScanner().scan(panel, geometry)
     if view is None:
         view = pixel_clock_view(panel)
     if view is not None and view.pixel_seconds is not None:
@@ -90,16 +124,18 @@ def pause_banner_samples(source, geometry, freeze):
     """Keep the normal line first. Only search neighbouring rows in freeze time."""
     x, y, w, h = pause_banner_region(geometry)
     pad = round(geometry[3]*.06) if freeze else 0
-    frame = source.grab((x, y-pad, w, h+2*pad))
+    # At minimum safe zone the banner moves from 72% up to about 61%.
+    above = pad*2
+    frame = source.grab((x, y-above, w, h+above+pad))
     if frame is None or frame.isNull():
         return
-    if not pad or frame.height() != h+2*pad:
+    if not pad or frame.height() != h+above+pad:
         yield 'fixed', frame
         return
-    yield 'fixed', frame.copy(0, pad, w, h)
+    yield 'fixed', frame.copy(0, above, w, h)
     # One additional OCR candidate at most, from the same capture. Require
     # a centred, high-contrast row, never infer a pause from its shape.
-    sample = frame.scaled(200, 96, Qt.IgnoreAspectRatio, Qt.FastTransformation)
+    sample = frame.scaled(200, 128, Qt.IgnoreAspectRatio, Qt.FastTransformation)
     _, white = timer_ink(sample)
     counts = white[:, 50:150].sum(axis=1)
     rows = np.flatnonzero((counts >= 6) & (counts <= 75))
@@ -108,20 +144,23 @@ def pause_banner_samples(source, geometry, freeze):
         if not len(run) or not 4 <= run[-1]-run[0]+1 <= 17:
             continue
         centre = (int(run[-1])+int(run[0]))/2
-        if abs(centre-48) < 10:
+        if abs(centre-80) < 10:
             continue
         if white[run, 80:120].sum() >= 12:
             candidates.append((counts[run].sum(), centre))
     if candidates:
-        offset = round(max(candidates)[1]*frame.height()/96-h/2)
-        yield 'adjusted', frame.copy(0, max(0, min(2*pad, offset)), w, h)
+        offset = round(max(candidates)[1]*frame.height()/128-h/2)
+        yield 'adjusted', frame.copy(0, max(0, min(above+pad, offset)), w, h)
 
 
 def is_pause_banner(text):
     """Only the active-pause banner, not vote requests or menu commands."""
     compact = re.sub(r'\s+', '', str(text)).lower().replace('：', ':')
+    compact = compact.replace('暫停', '暂停')
     if _PAUSE_BANNER_REJECT.search(compact):
         return False
+    if re.match(r'^(?:ct|t)[队认][暂皙]停(?:还|剩)', compact):
+        return True
     # Some servers show "暂停时间剩余35秒，输入.un解除暂停". Small
     # fonts can lose 剩 and the dot or render 暂/入 as 皙/人.
     if re.fullmatch(r'[暂皙]停时间[剩剰刂]?余\d{1,3}秒[，,]?输[入人][.。]?un解除[暂皙]停', compact):
@@ -381,6 +420,10 @@ class PauseBannerReader(WindowsClockReader):
         super().__init__(language='zh-Hans-CN', scale=2)
 
     def read(self, image):
+        # A 480p banner contains ~7 px glyphs; the default 2x pass drops
+        # entire characters. Enlarge this small crop before the usual OCR.
+        if 0 < image.height() < 44:
+            image = image.scaledToHeight(image.height()*2, Qt.SmoothTransformation)
         text = super().read(image)
         compact = re.sub(r'\s+', '', text).lower()
         if is_pause_banner(text) or _PAUSE_BANNER_REJECT.search(compact):
@@ -469,7 +512,7 @@ class RoundClockMonitor(QObject):
                 pass
             tracker = self.tracker_factory()
             readings = ClockReadings()
-            timer_analyzer = TimerAnalyzer()
+            timer_analyzer = TimerScanner()
             timer_detector = PauseTimerDetector()
             reported_timer_pause = None
             visibility = None
@@ -581,9 +624,11 @@ class RoundClockMonitor(QObject):
                         clock_read = active and attempts < MAX_CLOCK_READS
                         timer_frame = source.grab(pause_timer_region(geometry)) if clock_read or pause_active else None
                         frame_valid = timer_frame is not None and not timer_frame.isNull()
+                        capture_height = timer_frame.height() if frame_valid else 0
                         if tracker.user32.GetForegroundWindow() == hwnd:
+                            if pause_active or (clock_read and frame_valid):
+                                timer_frame, view = timer_analyzer.scan(timer_frame, geometry)
                             if pause_active:
-                                view = timer_analyzer.analyze(timer_frame)
                                 clock_seconds = None
                                 verify_clock = timer_detector.needs_clock_verification(view, observed_at)
                                 if verify_clock and view.pixel_seconds is not None:
@@ -619,7 +664,8 @@ class RoundClockMonitor(QObject):
                                     if not pause_reader_unavailable:
                                         banner_text_seen = banner_pause_word = banner_clock = False
                                         banner_scan = 'no_candidate'
-                                        for region, banner_frame in pause_banner_samples(source, geometry, not pause_context[3]):
+                                        shifted = view.row_y is not None and view.row_y >= geometry[3]*.08
+                                        for region, banner_frame in pause_banner_samples(source, geometry, not pause_context[3] or shifted):
                                             if pause_banner_candidate(banner_frame) is not True:
                                                 continue
                                             banner_scan = region
@@ -655,6 +701,7 @@ class RoundClockMonitor(QObject):
                                             decision, evidence = False, 'timer_moving_banner_clear'
                                 if time.monotonic() >= self._next_pause_status:
                                     self._pause_status('timer_sample', window_size=list(geometry[2:]),
+                                        timer_capture_height=capture_height,
                                         timer_kind=view.kind, red=view.red,
                                         timer_row_y=view.row_y, pixel_seconds=view.pixel_seconds,
                                         banner_scan=banner_scan,
@@ -672,8 +719,6 @@ class RoundClockMonitor(QObject):
                             if clock_read and frame_valid:
                                 attempts += 1
                                 try:
-                                    if not pause_active:
-                                        view = pixel_clock_view(timer_frame) or TimerView()
                                     if view.pixel_seconds is None and reader is None and not reader_unavailable:
                                         reader = self.reader_factory()
                                     text, crop_method = read_round_clock(
@@ -686,6 +731,7 @@ class RoundClockMonitor(QObject):
                                     if tracker.user32.GetForegroundWindow() == hwnd:
                                         value = readings.observe(text, observed_at)
                                         self.clock_diagnostic.emit({'attempt': attempts,
+                                            'timer_capture_height': capture_height, 'timer_row_y': view.row_y,
                                             'crop_method': crop_method,
                                             'text': re.sub(r'[^0-9:：\s]', '?', text)[:24],
                                             'parsed_seconds': parse_clock(text), 'accepted_seconds': value,

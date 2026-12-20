@@ -1,5 +1,6 @@
 """Resolution-relative pause marks and timer motion; no game memory or OCR."""
 from dataclasses import dataclass
+from functools import lru_cache
 
 import numpy as np
 from PySide6.QtCore import Qt
@@ -9,7 +10,8 @@ from PySide6.QtGui import QImage
 def pause_timer_region(geometry):
     x, y, width, height = geometry
     size = min(width, max(2, round(height*.18)))
-    return x+(width-size)//2, y, size, min(height, max(2, round(height*.10)))
+    # At minimum safe zone the timer STARTS below 10% of the screen.
+    return x+(width-size)//2, y, size, min(height, max(2, round(height*.15)))
 
 
 @dataclass
@@ -45,9 +47,56 @@ def _runs(bits):
     return list(zip(np.flatnonzero(borders == 1), np.flatnonzero(borders == -1)))
 
 
+@lru_cache(maxsize=128)
+def _cell_centres(cells, size):
+    # A low-resolution HUD may have been rasterised once at game resolution
+    # and stretched again to a differently proportioned desktop window.
+    centres = (np.arange(cells)+.5)/cells
+    native = np.arange(cells, min(2*cells, size)+1)[:, None]
+    positions = (np.floor(centres*native-1e-5)+.5)/native
+    return np.unique((positions*size).astype(int), axis=0)
+
+
+def _small_pixel_clock(line, spans):
+    """Match one shared 19x7 M:SS grid, including separators and both dots."""
+    h, w = line.shape
+    if len(spans) != 4 or not 7 <= h <= 26:
+        return None
+    x, end = spans[0][0], spans[-1][1]
+    width = int(end-x)
+    if width < 19 or not 2.2*h <= width <= 3.65*h or abs(x+end-w) > max(4, .48*h):
+        return None
+    left, right = spans[1]
+    if right-left > .12*width or len(_runs(line[:, left:right].any(axis=1))) != 2:
+        return None
+    ys, xs = _cell_centres(7, h), _cell_centres(19, width)
+    grids = line[ys[:, None, :, None], x+xs[None, :, None, :]].reshape(-1, 7, 19)
+    gaps = grids[:, :, [5, 7, 13]].sum(axis=(1, 2))
+    dots = (grids[:, :, 6] != [0, 1, 1, 0, 0, 1, 1]).sum(axis=1)
+    grids = grids[(gaps == 0) & (dots <= 1)]
+    if not len(grids):
+        return None
+    glyphs = np.stack([grids[:, :, i:i+5] for i in (0, 8, 14)], axis=1)
+    errors = (glyphs[:, :, None] != _GLYPHS).sum(axis=(3, 4))
+    best = errors.min(axis=2)
+    cost = best.sum(axis=1)
+    index = cost.argmin()
+    if cost[index] > 8 or best[index].max() > 4:
+        return None
+    # Equally good grids must agree on every digit, including the minute.
+    matches = (errors[cost == cost[index]] == best[cost == cost[index], :, None]).any(axis=0)
+    if (matches.sum(axis=1) != 1).any():
+        return None
+    minute, tens, units = map(int, matches.argmax(axis=1))
+    return minute*60 + tens*10 + units if tens < 6 else None
+
+
 def _pixel_digits(line):
     h, w = line.shape
     spans = _runs(line.any(axis=0))
+    small = _small_pixel_clock(line, spans)
+    if small is not None:
+        return small
     if len(spans) not in (4, 5):
         return None
     if abs(spans[0][0]+spans[-1][1]-w) > h*.48:
@@ -76,11 +125,11 @@ def _pixel_digits(line):
     return None
 
 
-def timer_ink(image):
+def timer_ink(image, white_floor=150):
     rgba = image.convertToFormat(QImage.Format_RGBA8888)
     rgb = np.frombuffer(rgba.constBits(), dtype=np.uint8).reshape(rgba.height(), rgba.width(), 4)[:, :, :3].astype(np.int16)
     r, g, b = rgb.transpose(2, 0, 1)
-    white = (rgb.min(axis=2) >= 150) & (rgb.max(axis=2)-rgb.min(axis=2) <= 85)
+    white = (rgb.min(axis=2) >= white_floor) & (rgb.max(axis=2)-rgb.min(axis=2) <= 85)
     red = (r >= 115) & (r-g >= 65) & (r-b >= 50)
     return red, white
 
@@ -93,11 +142,25 @@ def pixel_clock_view(image):
     radius = min(mid, round(h*.39))
     if radius < 10:
         return None
-    red, white = timer_ink(image.copy(mid-radius, 0, 2*radius, h))
+    band = image.copy(mid-radius, 0, 2*radius, h)
+    red, white = timer_ink(band)
     for mask, colored in ((white, False), (red, True)):
         for top, end in _runs(mask.any(axis=1)):
-            if max(10, .10*h) <= end-top <= .27*h and top < .65*h:
+            if max(7, .10*h) <= end-top <= .27*h and top < .65*h:
                 seconds = _pixel_digits(mask[top:end])
+                if seconds is not None:
+                    return TimerView('clock', colored, seconds, pixel_seconds=seconds, row_y=int(top))
+    # A 1-pixel stroke can split a row after bilinear stretching. Retry only
+    # the full M:SS grid, not the general OCR or pause-bar classifiers.
+    if (red.any() or white.any()) and h <= 120:
+        wide = min(mid, round(h*.46))
+        wide_red, soft = timer_ink(image.copy(mid-wide, 0, 2*wide, h), white_floor=110)
+        for mask, colored in ((wide_red, True), (soft, False), (white, False)):
+            for top, end in _runs(mask.any(axis=1)):
+                if not max(7, .10*h) <= end-top <= .27*h or top > .79*h:
+                    continue
+                line = mask[top:end]
+                seconds = _small_pixel_clock(line, _runs(line.any(axis=0)))
                 if seconds is not None:
                     return TimerView('clock', colored, seconds, pixel_seconds=seconds, row_y=int(top))
     return None
@@ -193,15 +256,15 @@ class TimerAnalyzer:
         candidates = []
         mid, radius = w//2, min(w//2, 37)
         for mask, colored in ((red, True), (white, False)):
-            centre = mask[:88, mid-radius:mid+radius]
+            centre = mask[:, mid-radius:mid+radius]
             for top, bottom in _runs(centre.any(axis=1)):
                 top, bottom = int(top), int(bottom)
-                if bottom <= 35 or top > 62 or not 6 <= bottom-top <= 26:
+                if bottom <= 35 or top > 76 or not 6 <= bottom-top <= 26:
                     continue
                 line = centre[top:bottom]
                 if colored and self._bars(line):
                     label = 'bars'
-                elif self._lowered_clock(line):
+                elif top <= 62 and self._lowered_clock(line):
                     label = 'clock'
                 else:
                     continue

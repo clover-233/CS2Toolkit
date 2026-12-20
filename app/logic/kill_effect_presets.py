@@ -4,6 +4,7 @@ from pathlib import Path
 
 from . import builtin_media as library
 from .kill_icon_config import kill_icon_offsets
+from .kill_feedback import kill_sound_volume
 
 SETTINGS = ('kill_icon_width', 'kill_icon_height', 'kill_icon_offset_x', 'kill_icon_offset_y',
             'kill_icon_gif_max_seconds', 'kill_icon_size_customized')
@@ -158,10 +159,7 @@ def builtin_audio_override(config, kill_count, *, headshot=False):
     volume = 50
     for event in config.get('gsi_events', []):
         if isinstance(event, dict) and event.get('event') == 'kill':
-            try:
-                volume = max(0, min(100, int(event.get('volume', 50))))
-            except (ValueError, TypeError, OverflowError):
-                pass
+            volume = kill_sound_volume(event, event.get('volume', 50))
             break
     if sound is None:
         return '', volume  # No asset: keep CS2 sound, never substitute custom unexpectedly.

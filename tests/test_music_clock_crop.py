@@ -2,6 +2,7 @@ import unittest
 from unittest.mock import Mock
 
 import numpy as np
+from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QImage, QPainter
 
 from app.logic import music_round_clock as clock
@@ -31,6 +32,85 @@ def pixel_panel(text, red=True, top=46):
 
 class ClockCropTests(unittest.TestCase):
     geometry = (-1440, 20, 1440, 900)
+
+    @staticmethod
+    def small_hud(text, height, top, stretch=False, red=False, mode=Qt.FastTransformation):
+        image = QImage(86, 48, QImage.Format_RGB32)
+        image.fill(Qt.black)
+        w = round(19*height/7)
+        digits = pixel_panel(text, red).copy(52, 46, 57, 21).scaled(w, height, Qt.IgnoreAspectRatio, mode)
+        painter = QPainter(image)
+        painter.drawImage((86-w)//2, top, digits)
+        painter.fillRect(28, top+height+3, 6, 8, Qt.white)
+        painter.end()
+        if stretch:
+            # 640x480 backbuffer stretched into a 1440x900 borderless window.
+            return image.scaled(194, 90, Qt.IgnoreAspectRatio, Qt.SmoothTransformation).copy(16, 0, 162, 90)
+        return image
+
+    def test_small_clock_survives_borderless_scaling_and_safe_zone_offsets(self):
+        for height in range(7, 12):
+            for top, stretched in ((2, False), (24, False), (21, True)):
+                for text in ('1:55', '1:54', '0:15', '0:14', '0:11', '0:10'):
+                    with self.subTest(height=height, top=top, text=text):
+                        panel = self.small_hud(text, height, top, stretched)
+                        self.assertEqual(clock.read_round_clock(None, panel, self.geometry), (text, 'pixel'))
+
+    def test_small_frozen_clock_must_verify_and_resume_on_motion(self):
+        for stretch in (False, True):
+            analyzer, detector = clock.TimerAnalyzer(), clock.PauseTimerDetector()
+            for now in range(5):
+                view = analyzer.analyze(self.small_hud('0:03', 9, 24, stretch, True))
+                value = view.pixel_seconds if detector.needs_clock_verification(view, now) else None
+                detector.observe(view, now, value)
+            self.assertTrue(detector.paused)
+            moving = analyzer.analyze(self.small_hud('0:02', 9, 24, stretch, True))
+            self.assertIsNone(detector.observe(moving, 5))
+            self.assertIs(detector.observe(moving, 5.5), False)
+
+    def test_softened_white_strokes_still_allow_pre_warning_recheck(self):
+        for height in range(7, 12):
+            readings = clock.ClockReadings()
+            for now, text in enumerate(('0:13', '0:12')):
+                panel = self.small_hud(text, height, 21, True)
+                value, _ = clock.read_round_clock(None, panel, self.geometry)
+                result = readings.observe(value, now)
+            self.assertEqual(result, 12, height)
+
+    def test_small_clock_missing_colon_not_read_as_time(self):
+        panel = self.small_hud('0:10', 7, 24)
+        painter = QPainter(panel)
+        painter.fillRect(39, 24, 1, 7, Qt.black)
+        painter.end()
+        self.assertIsNone(clock.pixel_clock_view(panel))
+
+    def test_extreme_hud_clock_uses_absolute_screen_row_for_live_rechecks(self):
+        geometry = (0, 0, 640, 480)
+        full = QImage(86, 72, QImage.Format_RGB32)
+        full.fill(Qt.black)
+        painter = QPainter(full)
+        painter.drawImage(0, 26, self.small_hud('0:14', 10, 24))
+        painter.end()
+        frame = full.copy(0, 0, *clock.pause_timer_region(geometry)[2:])
+        self.assertEqual(clock.read_round_clock(None, frame, geometry), ('0:14', 'pixel'))
+        _, view = clock.TimerScanner().scan(frame, geometry)
+        self.assertEqual(view.row_y, 50)
+
+    def test_extreme_safe_zone_prefers_confirmed_upper_timer_to_lower_noise(self):
+        image = QImage(86, 72, QImage.Format_RGB32)
+        image.fill(Qt.black)
+        painter = QPainter(image)
+        painter.drawImage(0, 0, self.small_hud('1:55', 9, 2))
+        painter.drawImage(0, 48, self.small_hud('0:10', 9, 2, red=True))
+        painter.end()
+        _, view = clock.TimerScanner().scan(image, (0, 0, 640, 480))
+        self.assertEqual(view.pixel_seconds, 115)
+        self.assertFalse(view.red)
+
+    def test_extreme_safe_zone_and_wide_stretch_do_not_clip_minutes(self):
+        for height, top, stretch in ((12, 21, True), (8, 36, False), (9, 35, True)):
+            panel = self.small_hud('1:54', height, top, stretch)
+            self.assertEqual(clock.read_round_clock(None, panel, self.geometry), ('1:54', 'pixel'))
 
     def test_pixel_clock_in_both_hud_positions_and_colors(self):
         for text in ('1:55', '0:14', '0:13', '0:12', '0:11', '0:10', '0:05'):
