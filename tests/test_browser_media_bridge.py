@@ -157,8 +157,6 @@ class BridgeTests(unittest.TestCase):
         handler = VisualHandler(self.config)
         self.addCleanup(handler.cleanup)
         handler.overlay.focus_timer.stop()
-        handler.signals.minimize_game.disconnect()
-        handler.signals.minimize_game.connect(Mock())
         handler._activate_browser_window = Mock(return_value=False)
         handler._start_target_media = Mock()
         client, messages = self.client()

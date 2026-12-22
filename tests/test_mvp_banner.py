@@ -385,7 +385,7 @@ class MvpBannerTests(unittest.TestCase):
 
     def test_overlay_uses_existing_game_focus_and_hide_lifecycle(self):
         tracker = SimpleNamespace(hwnd=None, find=lambda: None, client_geometry=lambda *args: None,
-                                  foreground_game=lambda: None, place_overlay=lambda *args: None)
+                                  foreground_game=lambda: tracker.hwnd, place_overlay=lambda *args: None)
         with patch('app.logic.visual_handler.GameWindowTracker', return_value=tracker):
             overlay = OverlayWindow()
         self.addCleanup(overlay.close)
@@ -395,8 +395,9 @@ class MvpBannerTests(unittest.TestCase):
         content = self.controller.mvp_banner_content({}, '玩家', 3)
         overlay.show_mvp_banner(content, 5000)
         self.assertTrue(overlay.mvp_banner.isHidden())
-        overlay._game_focused = True
-        overlay._sync_media_visibility()
+        tracker.hwnd = 1
+        overlay._check_game_focus()
+        self.assertTrue(overlay.isVisible())
         self.assertFalse(overlay.mvp_banner.isHidden())
         self.assertEqual(overlay.mvp_banner.geometry(), QRect(416, 187, 448, 67))
         overlay.hide_mvp_banner()
@@ -417,11 +418,12 @@ class MvpBannerTests(unittest.TestCase):
         self.assertEqual(banner._avatar_movie.state(), QMovie.Running)
         overlay.resize(1920, 1080)
         self.assertEqual(banner.geometry(), QRect(672, 362, 768, 115))
-        overlay._game_focused = False
-        overlay._sync_media_visibility()
+        tracker.hwnd = None
+        overlay._check_game_focus()
+        self.assertFalse(overlay.isVisible())
         self.assertIsNone(banner._avatar_movie)
-        overlay._game_focused = True
-        overlay._sync_media_visibility()
+        tracker.hwnd = 1
+        overlay._check_game_focus()
         self.assertIsNotNone(banner._avatar_movie)
         banner._animation.setCurrentTime(1000)
         self.assertTrue(banner.isHidden())

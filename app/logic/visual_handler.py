@@ -54,7 +54,6 @@ class VisualSignals(QObject):
     update_flash = Signal(int)
     show_death = Signal()
     hide_death = Signal()
-    minimize_game = Signal()
     restore_game = Signal()
     show_kill_icon = Signal(str)
     kill_context = Signal(object)
@@ -65,7 +64,8 @@ class VisualSignals(QObject):
 class OverlayWindow(QWidget):
     def __init__(self):
         super().__init__()
-        self.setWindowFlags(Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.Tool | Qt.WindowTransparentForInput)
+        self.setWindowFlags(Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.Tool |
+                            Qt.WindowTransparentForInput | Qt.WindowDoesNotAcceptFocus)
         self.setAttribute(Qt.WA_TranslucentBackground)
         self.setAttribute(Qt.WA_ShowWithoutActivating)
         self.game_window = GameWindowTracker()
@@ -91,7 +91,6 @@ class OverlayWindow(QWidget):
 
         self.flash_label = FlashSurface(self.windowFlags())
         self.flash_label.setAlignment(Qt.AlignCenter)
-        # 不隐藏 flash_label，只通过透明度控制
 
         self.mvp_banner = MvpBanner(self)
         self._mvp_banner_layout = normalize_mvp_banner_layout()
@@ -106,7 +105,7 @@ class OverlayWindow(QWidget):
         self.death_label.setStyleSheet("background: transparent;")
 
         # 击杀图标控件（静态/GIF）
-        self.kill_icon_label = KillIconLabel(self)
+        self.kill_icon_label = KillIconLabel(self, keep_on_parent_hide=True)
         self.kill_icon_label.hide()
         self.kill_icon_label.failed.connect(self.hide_kill_icon)
         self.kill_icon_label.finished.connect(self._on_kill_gif_finished)
@@ -193,28 +192,34 @@ class OverlayWindow(QWidget):
         self.kill_video_fade_out.setEndValue(0.0)
         self.kill_video_fade_out.finished.connect(self._on_kill_video_fade_out_finished)
 
-        # 保持窗口和闪光标签始终处于显示状态，利用透明度控制可见性，彻底消除冷启动/窗口映射带来的系统级延迟
-        self.flash_label.show()
-        self.setWindowOpacity(0.0) # 初始设置为不可见，由焦点定时器控制
-        self.show()
+        # A transparent, mapped monitor-sized window can still cover the taskbar.
+        # Keep the surfaces warm only while CS2 is in the foreground.
+        self.setWindowOpacity(0.0)
 
         # 定期更新窗口几何信息，避免在闪光触发瞬间调用 Windows API
         self.geometry_timer = QTimer(self)
         self.geometry_timer.timeout.connect(self._update_geometry_to_game)
         self.geometry_timer.start(500)
-        self._update_geometry_to_game()
 
         # 高频监控游戏焦点，只有在 CS2 是前台窗口时才显示覆盖层
         self.focus_timer = QTimer(self)
         self.focus_timer.timeout.connect(self._check_game_focus)
         self.focus_timer.start(100)
+        self._check_game_focus()
 
     def _check_game_focus(self):
         focused = bool(self.game_window.foreground_game())
-        if focused and not self._game_focused:
-            self._update_geometry_to_game()
-            self.game_window.place_overlay(self.winId())
+        gained = focused and not self._game_focused
         self._game_focused = focused
+        if self.isVisible() != focused:
+            self.setVisible(focused)
+        show_flash = focused or self._preview_active
+        if self.flash_label.isVisible() != show_flash:
+            self.flash_label.setVisible(show_flash)
+        if gained and not self._preview_active:
+            self._update_geometry_to_game()
+        elif not focused:
+            self._last_game_geometry = None
         hwnd = self.game_window.hwnd if focused else None
         geometry = self.game_window.client_geometry(hwnd) if hwnd else None
         # Keep the last physical origin while focused: a transient geometry query
@@ -278,8 +283,9 @@ class OverlayWindow(QWidget):
             self.setWindowOpacity(opacity)
 
     def _update_geometry_to_game(self):
-        if not self._preview_active:
-            geometry = self.game_window.client_geometry(self.game_window.find())
+        if not self._preview_active and self._game_focused:
+            hwnd = self.game_window.foreground_game()
+            geometry = self.game_window.client_geometry(hwnd) if hwnd else None
             if geometry and geometry != self._last_game_geometry:
                 self.game_window.place_overlay(self.winId(), geometry)
                 self.game_window.place_overlay(self.flash_label.winId(), geometry)
@@ -287,8 +293,7 @@ class OverlayWindow(QWidget):
         self._layout_media()
 
     def _sync_flash_visibility(self, *_):
-        # Flash is never routed to Game Bar in this scope; keep the Qt window
-        # visible even while the kill channel is connected.
+        # Flash remains independent of the Game Bar kill channel.
         opacity = (self.flash_opacity_effect.opacity()
                    if self._game_focused or self._preview_active else 0.0)
         if abs(self.flash_label.windowOpacity() - opacity) > 0.001:
@@ -546,8 +551,7 @@ class OverlayWindow(QWidget):
         self.setGeometry(self.screen().geometry())
         self.flash_label.setGeometry(self.geometry())
         self._layout_media()
-        self.setWindowOpacity(1.0)
-        self.game_window.place_overlay(self.winId())
+        self.flash_label.show()
         self.update_flash(1)
         self.preview_timer.start(2500)
         return True
@@ -599,10 +603,10 @@ class OverlayWindow(QWidget):
             self.fade_timer.stop()
             self.current_opacity = 1.0
             self.flash_label.pending_flash_paint = True
-            self.flash_opacity_effect.setOpacity(1.0)
-            self.flash_label.raise_()
             self._check_game_focus()
+            self.flash_opacity_effect.setOpacity(1.0)
             if self._game_focused or self._preview_active:
+                self.flash_label.raise_()
                 self.game_window.place_overlay(self.flash_label.winId())
                 # Flush the first raster frame before any audio worker starts.
                 self.flash_label.repaint()
@@ -802,7 +806,6 @@ class VisualHandler(QObject):
         self.signals.show_kill_icon.connect(self.overlay.show_kill_icon)
         self.signals.kill_context.connect(self.overlay.set_kill_context)
 
-        self.signals.minimize_game.connect(self._minimize_cs2)
         self.signals.restore_game.connect(self._restore_cs2)
         self.signals.open_boss_key_target.connect(self._open_boss_key_target)
         self.signals.close_browser.connect(self._close_browser)
@@ -1282,43 +1285,18 @@ class VisualHandler(QObject):
         self._flash_volume_reduced = False
         self.audio_session_controller.request_reduction()
 
-    def _minimize_cs2(self):
-        user32 = ctypes.windll.user32
-        hwnd = user32.FindWindowW(None, "Counter-Strike 2")
-        if hwnd:
-            # 最小化之前，先解除鼠标锁定（如果是独占模式可能需要）
-            user32.ClipCursor(None)
-            # 先尝试通过发送 WM_SYSCOMMAND SC_MINIMIZE 消息来最小化，这通常更平滑
-            user32.PostMessageW(hwnd, 0x0112, 0xF020, 0)
-
-            # 为了确保全屏模式下也能可靠最小化并释放焦点，补充一个 ShowWindow 最小化非激活
-            # SW_SHOWMINNOACTIVE = 7
-            user32.ShowWindow(hwnd, 7)
-
     def _restore_cs2(self):
-        user32 = ctypes.windll.user32
-        hwnd = user32.FindWindowW(None, "Counter-Strike 2")
-        if hwnd:
-            # 强制解除当前可能的其他窗口置顶状态
-            from ctypes import wintypes
-            kernel32 = ctypes.windll.kernel32
-
-            # 1. 尝试直接把窗口提到前台
-            user32.SetForegroundWindow(hwnd)
-
-            # 2. 如果窗口被最小化了，用 ShowWindow 恢复它 (SW_RESTORE = 9)
-            user32.ShowWindow(hwnd, 9)
-
-            # 3. 再次尝试置前，如果前一次失败
-            user32.SetForegroundWindow(hwnd)
-
-            # 4. 有时候 Windows 会阻止程序抢占前台，使用按键模拟欺骗系统
-            # 模拟按下和释放一个无关紧要的键 (比如 ALT 键的左边部分)
-            user32.keybd_event(0x12, 0, 0, 0)
-            user32.keybd_event(0x12, 0, 0x0002, 0)
-
-            # 5. 最后一次尝试置前
-            user32.SetForegroundWindow(hwnd)
+        tracker = self.overlay.game_window
+        hwnd = tracker.find()
+        if not hwnd:
+            record('boss_game_restore', found=False)
+            return
+        minimized = bool(tracker.user32.IsIconic(hwnd))
+        tracker.activate_window(hwnd)
+        geometry = tracker.client_geometry(hwnd)
+        record('boss_game_restore', found=True, was_minimized=minimized,
+               focused=tracker.user32.GetForegroundWindow() == hwnd,
+               size=geometry[2:] if geometry else None)
 
     def _open_boss_key_target(self, target_type, target, delay_ms):
         if target_type != 'url':
@@ -1339,14 +1317,17 @@ class VisualHandler(QObject):
                 return
             self._boss_key_has_switched = True
             self._media_was_away = False
+            tracker = self.overlay.game_window
+            geometry = tracker.client_geometry(tracker.hwnd)
             record('boss_switch_allowed', reason='teammate_alive'
                    if self.death_switch_guard.last_teammate is not None else 'round_end_grace',
-                   mode=getattr(self.death_switch_guard, 'mode', ''))
+                   mode=getattr(self.death_switch_guard, 'mode', ''),
+                   size=geometry[2:] if geometry else None)
 
             if self.boss_key_action == 'pause':
                 self.target_media.prepare(default_media_target(t_type, t_val))
-            # 首先最小化 CS2
-            self.signals.minimize_game.emit()
+            # Activate only the destination. Minimizing a borderless CS2 window can
+            # leave it collapsed when the player switches back before the next round.
 
             bridge = getattr(self, 'browser_bridge', None)
             if (self.boss_key_action == 'pause' and bridge is not None
@@ -1438,7 +1419,9 @@ class VisualHandler(QObject):
         elif self._media_was_away:
             self._media_was_away = False
             self._boss_key_request += 1
-            record('boss_media_focus_return', action='pause')
+            tracker = self.overlay.game_window
+            geometry = tracker.client_geometry(tracker.hwnd)
+            record('boss_media_focus_return', action='pause', size=geometry[2:] if geometry else None)
             self.target_media.pause()
 
     def _start_target_media(self, request, target_type, target, attempt=0):
@@ -1450,8 +1433,7 @@ class VisualHandler(QObject):
         if media_target is not None and expected_window and media_target.hwnd != expected_window:
             media_target = None
         if media_target is None:
-            if expected_window and attempt in (1, 3, 5):
-                self._activate_browser_window()
+            # Poll for media readiness without taking focus back from the player.
             if attempt < 10:
                 QTimer.singleShot(200, lambda: self._start_target_media(
                     request, target_type, target, attempt + 1))

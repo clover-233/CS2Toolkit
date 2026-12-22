@@ -1360,7 +1360,7 @@ class VisualPage(ScrollArea):
         self.boss_key_card = VisualSettingCard(
             icon=FIF.HIDE,
             title="死亡一键切屏",
-            content="死亡后自动最小化游戏并打开指定网页，新回合开始时自动切回",
+            content="死亡后切换到指定网页，可随时手动返回游戏，新回合开始时自动切回",
             parent=self.entertainment_group
         )
         self.boss_key_card.switch_btn.setChecked(self.visual_config.get('boss_key_enabled', False))

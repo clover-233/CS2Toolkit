@@ -73,7 +73,7 @@ class FallbackTests(unittest.IsolatedAsyncioTestCase):
             _boss_key_request=0, _boss_key_triggered=True, _boss_key_has_switched=False,
             death_switch_guard=SimpleNamespace(decision=lambda: 'allow', last_teammate=None),
             boss_key_action='pause', browser_bridge=bridge, target_media=Mock(),
-            signals=SimpleNamespace(minimize_game=Mock()),
+            overlay=SimpleNamespace(game_window=SimpleNamespace(hwnd=None, client_geometry=lambda _: None)),
             _activate_browser_window=Mock(side_effect=AssertionError('extension owns exact tab selection')))
         callbacks = []
         with patch('app.logic.visual_handler.QTimer.singleShot', side_effect=lambda delay, fn: callbacks.append(fn)), \

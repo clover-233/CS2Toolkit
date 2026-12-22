@@ -10,8 +10,9 @@ class KillIconLabel(QLabel):
     failed = Signal()
     finished = Signal()
 
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, *, keep_on_parent_hide=False):
         super().__init__(parent)
+        self._keep_on_parent_hide = keep_on_parent_hide
         self._movie = None
         self._effect = None
         self._effect_frame = 0
@@ -180,5 +181,8 @@ class KillIconLabel(QLabel):
             self.failed.emit()
 
     def hideEvent(self, event):
-        self.clear_media()
+        # Hiding the whole game surface on Alt+Tab must not erase a running
+        # streak. Its normal lifetime timer continues while the parent is hidden.
+        if self.isHidden() or not self._keep_on_parent_hide:
+            self.clear_media()
         super().hideEvent(event)

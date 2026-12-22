@@ -116,36 +116,7 @@ def activate_media_window(target, preferred_hwnd=None):
     if found is None:
         return None
     tracker = GameWindowTracker(target.process_name)
-    user32, kernel32 = tracker.user32, tracker.kernel32
-    user32.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
-    user32.ShowWindow.restype = wintypes.BOOL
-    user32.SetForegroundWindow.argtypes = [wintypes.HWND]
-    user32.SetForegroundWindow.restype = wintypes.BOOL
-    if user32.IsIconic(found.hwnd):
-        class Placement(ctypes.Structure):
-            _fields_ = [('length', wintypes.UINT), ('flags', wintypes.UINT),
-                        ('showCmd', wintypes.UINT), ('ptMinPosition', wintypes.POINT),
-                        ('ptMaxPosition', wintypes.POINT), ('rcNormalPosition', wintypes.RECT)]
-        placement = Placement()
-        placement.length = ctypes.sizeof(placement)
-        user32.GetWindowPlacement.argtypes = [wintypes.HWND, ctypes.POINTER(Placement)]
-        user32.GetWindowPlacement.restype = wintypes.BOOL
-        user32.GetWindowPlacement(found.hwnd, ctypes.byref(placement))
-        user32.ShowWindow(found.hwnd, 3 if placement.flags & 2 else 9)
-    user32.SetForegroundWindow(found.hwnd)
-    if user32.GetForegroundWindow() != found.hwnd:
-        kernel32.GetCurrentThreadId.argtypes = []
-        kernel32.GetCurrentThreadId.restype = wintypes.DWORD
-        user32.AttachThreadInput.argtypes = [wintypes.DWORD, wintypes.DWORD, wintypes.BOOL]
-        user32.AttachThreadInput.restype = wintypes.BOOL
-        current = kernel32.GetCurrentThreadId()
-        foreground = user32.GetWindowThreadProcessId(user32.GetForegroundWindow(), None)
-        attached = bool(foreground and foreground != current and user32.AttachThreadInput(current, foreground, True))
-        try:
-            user32.SetForegroundWindow(found.hwnd)
-        finally:
-            if attached:
-                user32.AttachThreadInput(current, foreground, False)
+    tracker.activate_window(found.hwnd)
     # Foreground activation can complete after the current UI callback returns.
     # A found window is not a missing page just because focus has not settled.
     return found

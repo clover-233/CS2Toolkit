@@ -82,6 +82,41 @@ class GameWindowTracker:
         self.hwnd = found[0] if found else None
         return self.hwnd
 
+    def activate_window(self, hwnd):
+        """Bring a known window forward without changing its visible placement."""
+        user32, kernel32 = self.user32, self.kernel32
+        user32.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
+        user32.ShowWindow.restype = wintypes.BOOL
+        user32.SetForegroundWindow.argtypes = [wintypes.HWND]
+        user32.SetForegroundWindow.restype = wintypes.BOOL
+        if user32.IsIconic(hwnd):
+            class Placement(ctypes.Structure):
+                _fields_ = [('length', wintypes.UINT), ('flags', wintypes.UINT),
+                            ('showCmd', wintypes.UINT), ('ptMinPosition', wintypes.POINT),
+                            ('ptMaxPosition', wintypes.POINT), ('rcNormalPosition', wintypes.RECT)]
+            placement = Placement()
+            placement.length = ctypes.sizeof(placement)
+            user32.GetWindowPlacement.argtypes = [wintypes.HWND, ctypes.POINTER(Placement)]
+            user32.GetWindowPlacement.restype = wintypes.BOOL
+            user32.GetWindowPlacement(hwnd, ctypes.byref(placement))
+            user32.ShowWindow(hwnd, 3 if placement.flags & 2 else 9)
+        elif user32.GetForegroundWindow() == hwnd:
+            return
+        user32.SetForegroundWindow(hwnd)
+        if user32.GetForegroundWindow() != hwnd:
+            kernel32.GetCurrentThreadId.argtypes = []
+            kernel32.GetCurrentThreadId.restype = wintypes.DWORD
+            user32.AttachThreadInput.argtypes = [wintypes.DWORD, wintypes.DWORD, wintypes.BOOL]
+            user32.AttachThreadInput.restype = wintypes.BOOL
+            current = kernel32.GetCurrentThreadId()
+            foreground = user32.GetWindowThreadProcessId(user32.GetForegroundWindow(), None)
+            attached = bool(foreground and foreground != current and user32.AttachThreadInput(current, foreground, True))
+            try:
+                user32.SetForegroundWindow(hwnd)
+            finally:
+                if attached:
+                    user32.AttachThreadInput(current, foreground, False)
+
     def client_geometry(self, hwnd):
         if not hwnd or self.user32.IsIconic(hwnd):
             return None

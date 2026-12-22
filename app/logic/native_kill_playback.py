@@ -226,7 +226,7 @@ class NativePlayback(QObject):
         geometry=self.scene_geometries()
         parts=[];positions=[]
         for index,(part,rect) in enumerate(zip(scene.parts,geometry)):
-            label=KillIconLabel(overlay);label.setGeometry(*rect)
+            label=KillIconLabel(overlay, keep_on_parent_hide=True);label.setGeometry(*rect)
             self.labels.append(label)
             if elapsed>=part.effect.duration_ms:continue
             self._scene_indices.append(index)

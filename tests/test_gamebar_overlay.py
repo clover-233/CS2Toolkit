@@ -34,6 +34,76 @@ class GameBarOverlayTests(unittest.TestCase):
     def tearDown(self):
         self.overlay.close();self.overlay.deleteLater();APP.processEvents()
 
+    def test_desktop_startup_leaves_no_mapped_overlay(self):
+        self.tracker.foreground_game = lambda: None
+        self.tracker.place_overlay = Mock()
+        idle = OverlayWindow()
+        try:
+            self.assertFalse(idle.isVisible())
+            self.assertFalse(idle.flash_label.isVisible())
+            self.tracker.place_overlay.assert_not_called()
+        finally:
+            idle.close()
+            idle.deleteLater()
+
+    def test_alt_tab_unmaps_both_surfaces_even_without_a_flash(self):
+        self.overlay._check_game_focus()
+        self.tracker.foreground_game = lambda: None
+        self.overlay._check_game_focus()
+        self.assertFalse(self.overlay.isVisible())
+        self.assertFalse(self.overlay.flash_label.isVisible())
+
+    def test_background_flash_and_resize_cannot_raise_hidden_windows(self):
+        self.overlay.set_flash_image(str(self.path))
+        self.tracker.foreground_game = lambda: None
+        self.overlay._check_game_focus()
+        self.tracker.place_overlay = Mock()
+        self.tracker.client_geometry = lambda *_: (0, 0, 1920, 1080)
+        with patch.object(self.overlay.flash_label, 'raise_') as raised:
+            self.overlay.update_flash(1)
+            self.overlay._update_geometry_to_game()
+            raised.assert_not_called()
+        self.tracker.place_overlay.assert_not_called()
+        self.assertFalse(self.overlay.flash_label.isVisible())
+        self.tracker.foreground_game = lambda: 1
+        self.overlay._check_game_focus()
+        self.assertTrue(self.overlay.flash_label.isVisible())
+        self.assertEqual(self.overlay.flash_label.windowOpacity(), 1)
+        self.tracker.place_overlay.assert_any_call(self.overlay.flash_label.winId(), (0, 0, 1920, 1080))
+
+    def test_active_flash_survives_focus_change_without_leaking_onto_desktop(self):
+        self.overlay.set_flash_image(str(self.path))
+        self.overlay.update_flash(1)
+        self.tracker.foreground_game = lambda: None
+        self.overlay._check_game_focus()
+        self.assertFalse(self.overlay.flash_label.isVisible())
+        self.overlay.update_flash(0)
+        self.overlay.current_opacity = 0.01
+        self.overlay._fade_out_step()
+        self.tracker.foreground_game = lambda: 1
+        self.overlay._check_game_focus()
+        self.assertEqual(self.overlay.flash_label.windowOpacity(), 0)
+
+    def test_desktop_preview_ends_with_no_visible_fullscreen_window(self):
+        self.tracker.foreground_game = lambda: None
+        self.overlay._check_game_focus()
+        self.assertTrue(self.overlay.preview_flash(str(self.path)))
+        self.assertTrue(self.overlay.flash_label.isVisible())
+        self.overlay._finish_flash_preview()
+        self.assertFalse(self.overlay.isVisible())
+        self.assertFalse(self.overlay.flash_label.isVisible())
+
+    def test_switching_away_preserves_active_kill_image_until_timeout(self):
+        self.overlay.gamebar_enabled = False
+        self.overlay.show_kill_icon(str(self.path))
+        self.tracker.foreground_game = lambda: None
+        self.overlay._check_game_focus()
+        self.assertFalse(self.overlay.isVisible())
+        self.tracker.foreground_game = lambda: 1
+        self.overlay._check_game_focus()
+        self.assertTrue(self.overlay.kill_icon_label.isVisible())
+        self.assertFalse(self.overlay.kill_icon_label.pixmap().isNull())
+
     def test_focus_reports_game_origin_to_the_bridge(self):
         self.overlay._check_game_focus()
         kwargs=self.bridge.configure.call_args.kwargs
